@@ -1,0 +1,15 @@
+{
+  "name": "Музыкальный Атлас — Гармония и Ритм",
+  "short_name": "Атлас 68",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#121316",
+  "theme_color": "#1a1c20",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

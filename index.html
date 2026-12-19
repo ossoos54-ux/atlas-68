@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Музыкальный Атлас (PWA)</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a1c20">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, sans-serif; background: #121316; color: #e4e6eb; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  header { background: #1a1c20; border-bottom: 1px solid #2c3038; padding: 8px 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .logo { font-weight: 700; font-size: 14px; color: #60a5fa; margin-right: 8px; }
+  .tab { background: #252830; color: #a0a6b5; border: 1px solid #323642; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .tab.active { background: #2563eb; color: #fff; border-color: #3b82f6; }
+  main { flex: 1; position: relative; width: 100%; height: 100%; }
+  iframe { width: 100%; height: 100%; border: none; display: none; background: #fff; }
+  iframe.active { display: block; }
+  .panel { display: none; padding: 20px; max-width: 900px; margin: 0 auto; height: 100%; overflow-y: auto; }
+  .panel.active { display: block; }
+  .card { background: #1c1f26; border: 1px solid #2e333d; border-radius: 10px; padding: 16px; margin-top: 12px; line-height: 1.5; font-size: 13.5px; color: #d1d5db; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🎛 Атлас (Offline PWA)</div>
+  <button class="tab active" onclick="showTab('modes', this)">1. Карта Ладов</button>
+  <button class="tab" onclick="showTab('ted', this)">2. Тетрадь Теда Грина</button>
+  <button class="tab" onclick="showTab('patch', this)">3. Патчбэй</button>
+  <button class="tab" onclick="showTab('about', this)">4. О приложении</button>
+</header>
+<main>
+  <iframe id="frame-modes" class="active" src="./modules/modes.html"></iframe>
+  <iframe id="frame-ted" src="./modules/ted.html"></iframe>
+  <iframe id="frame-patch" src="./modules/patchbay.html"></iframe>
+  <div id="panel-about" class="panel">
+    <h2>Автономный Музыкальный Атлас (PWA)</h2>
+    <div class="card">
+      <p><b>Как установить на смартфон или планшет (Android / iPad):</b></p>
+      <p>1. Загрузите содержимое папки <code>Atlas_PWA</code> на любой бесплатный статический хостинг (например, GitHub Pages или Cloudflare Pages).</p>
+      <p>2. Откройте полученную HTTPS-ссылку в Chrome (на Android) или Safari (на iPad).</p>
+      <p>3. Нажмите в меню браузера <b>«Установить приложение»</b> (или <b>«На экран Домой»</b>) — весь интерфейс и модули закэшируются в память устройства и будут работать без интернета.</p>
+    </div>
+  </div>
+</main>
+<script>
+function showTab(name, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('iframe, .panel').forEach(el => el.classList.remove('active'));
+  if (name === 'modes') document.getElementById('frame-modes').classList.add('active');
+  if (name === 'ted') document.getElementById('frame-ted').classList.add('active');
+  if (name === 'patch') document.getElementById('frame-patch').classList.add('active');
+  if (name === 'about') document.getElementById('panel-about').classList.add('active');
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

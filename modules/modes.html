@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><title>Карта Ладов: Гриф, Холдсуорт и Тед Грин</title>
+<style>
+:root{--bg:#0d0f13;--card:#161920;--b:#2d3343;--t:#f0f3f8;--m:#a8b2c3;--a:#6cb6ff;--g:#f0c065;--gn:#63e073;--r:#ff8b73;--v:#c69aff}
+*{box-sizing:border-box}body{margin:0;padding:12px;background:var(--bg);color:var(--t);font-family:-apple-system,sans-serif;line-height:1.55;font-size:16px}
+h1{margin:0 0 6px;font-size:24px;color:var(--g)}.sub{color:var(--m);font-size:15px;margin-bottom:16px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px;background:var(--card);padding:14px;border-radius:12px;border:1px solid var(--b)}
+input{flex:1;min-width:240px;padding:11px 14px;border-radius:8px;border:1px solid var(--b);background:#090b0e;color:var(--t);font-size:16px}
+.btn{padding:10px 15px;border-radius:8px;border:1px solid var(--b);background:#222733;color:var(--t);cursor:pointer;font-size:15px}
+.btn.active,.btn:hover{background:var(--a);color:#090b0e;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(470px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--b);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:9px}
+.card:hover{border-color:var(--a)}
+.ch{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--b);padding-bottom:8px;gap:10px}
+.ct{font-size:19px;font-weight:800;color:var(--a);cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+.ct:hover{color:var(--g)}
+.fm{font-family:Menlo,monospace;font-size:13.5px;background:#090b0e;padding:4px 9px;border-radius:6px;color:var(--g)}
+.row{font-size:15px}.tag{font-weight:800;font-size:12px;text-transform:uppercase;margin-right:7px;padding:2px 6px;border-radius:4px}
+.tr{background:rgba(240,192,101,.18);color:var(--g)}.tm{background:rgba(255,139,115,.18);color:var(--r)}
+.th{background:rgba(198,154,255,.18);color:var(--v)}.tt{background:rgba(99,224,115,.18);color:var(--gn)}
+.modal{display:none;position:fixed;inset:0;background:rgba(5,7,10,.94);z-index:999;overflow-y:auto;padding:12px}
+.mbox{max-width:98vw;margin:0 auto;background:#14171e;border:2px solid var(--a);border-radius:16px;padding:12px}
+.mhead{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--b);padding-bottom:12px;margin-bottom:16px}
+.close{background:var(--r);color:#090b0e;border:none;padding:10px 18px;border-radius:8px;font-size:16px;font-weight:800;cursor:pointer}
+.sec{background:#1b1f29;border:1px solid var(--b);border-radius:12px;padding:11px;margin-bottom:10px}
+.sec h3{margin:0 0 12px;font-size:18px}
+.fretboard{overflow-x:auto;padding-bottom:8px}
+table.fb{border-collapse:collapse;width:100%;min-width:980px;font-family:Menlo,monospace}
+table.fb td,table.fb th{border:1px solid #353c4f;text-align:center;height:36px;min-width:44px}
+table.fb th{background:#0d0f13;color:var(--m);font-size:13px}
+.dot{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;font-weight:800;font-size:13px}
+.d-root{background:var(--g);color:#090b0e}.d-char{background:var(--a);color:#090b0e}.d-norm{background:#2d3548;color:#fff}
+.piano{display:flex;gap:3px;margin-top:12px;height:66px;max-width:660px}
+.pk{flex:1;border-radius:0 0 6px 6px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;font-size:12px;font-weight:800;border:1px solid #444}
+.pk.w{background:#dce2ec;color:#111}.pk.b{background:#1d212b;color:#ccc;height:44px}
+.pk.on{background:var(--a)!important;color:#090b0e!important}.pk.rt{background:var(--g)!important;color:#090b0e!important}
+.hold-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.ted-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.tcard{background:#101319;border:1px solid #353c4f;border-radius:10px;padding:12px;text-align:center}
+.ttitle{font-weight:800;color:var(--gn);margin-bottom:6px;font-size:15px}
+svg.chord{background:#0b0d11;border-radius:6px}
+</style></head><body>
+<h1>Единая Карта Ладов: Диатоника ⇄ Раги ⇄ Макамы ⇄ Холдсуорт ⇄ Тед Грин</h1>
+<div class="sub">Нажми на <b>номер и название любого лада</b> — откроется гриф, клавиатура, этаж <b>Холдсуорта (4NPS)</b> и аккордовые сетки <b>Теда Грина (6 струн × 5 ладов)</b>.</div>
+<div class="bar"><input id="q" placeholder="Поиск: Yaman, Bhairavi, Hijaz, Messiaen, V-System, #11, Todi..." oninput="draw()">
+<button class="btn active" onclick="flt('all',this)">Все (14)</button><button class="btn" onclick="flt('b',this)">Светлые</button>
+<button class="btn" onclick="flt('m',this)">Минорные</button><button class="btn" onclick="flt('o',this)">Восточные</button><button class="btn" onclick="flt('s',this)">Симметричные</button>
+<button class="btn" style="border-color:var(--gn);color:var(--gn)" onclick="showView('ted',this)">🎸 Тед Грин (Chord Chemistry)</button>
+<button class="btn" style="border-color:var(--v);color:var(--v)" onclick="showView('hold',this)">⚡ Аллан Холдсуорт (4NPS)</button>
+<button class="btn" style="border-color:var(--g);color:var(--g)" onclick="showView('builder',this)">✍️ Свой Конструктор Сеток (6×5)</button></div>
+<div id="builder-page" style="display:none"></div>
+<div id="ted-page" style="display:none"></div>
+<div id="hold-page" style="display:none"></div>
+<div class="grid" id="box"></div>
+<div class="modal" id="modal" onclick="if(event.target===this)closeM()"><div class="mbox">
+<div class="mhead"><div><div id="m-title" style="font-size:23px;font-weight:800;color:var(--g)"></div><div id="m-sub" style="color:var(--m);font-size:15px;margin-top:4px"></div></div>
+<div style="display:flex;gap:10px"><button class="btn active" id="lbl-btn" onclick="toggleLbl()">Подписи: Ноты (C D E)</button><button class="close" onclick="closeM()">✕ Закрыть</button></div></div>
+<div class="sec"><h3 style="color:var(--a)">1. Гриф гитары (22 лада) и клавиши от тоники C</h3><div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px"><span style="color:var(--g);font-weight:800">Тоника: <span id="st-root-lbl">C</span></span><div style="display:flex;flex-wrap:wrap;gap:6px" id="st-root-bar"></div></div><div id="pinned-wrap"></div><div id="seven-fb-wrap" style="display:grid;grid-template-columns:repeat(7,1fr);gap:8px;width:100%"></div></div>
+<div class="sec"><h3 style="color:var(--gn)">2. Этаж Теда Грина: Аккордовые сетки (6 струн × 5 ладов)</h3><div id="ted-wrap" class="ted-grid"></div></div>
+<div class="sec"><h3 style="color:var(--v)">3. Этаж Аллана Холдсуорта: Схема «4 ноты на струну» (4NPS)</h3><div id="hold-wrap" class="hold-grid"></div></div>
+</div></div>
+<script>
+const NOTES=["C","Db","D","Eb","E","F","F#","G","Ab","A","Bb","B"], SWARA=["S","r","R","g","G","m","M","P","d","D","n","N"], OPEN=[4,11,7,2,9,4], STR_NAMES=["1 (E)","2 (B)","3 (G)","4 (D)","5 (A)","6 (E)"];
+const D=[
+{c:"b",t:"1. Ионийский (Мажор)",f:"1 2 3 4 5 6 7 | C D E F G A B",iv:[0,2,4,5,7,9,11],ch:[4,11],
+ r:"Тхат Билавал — सा रे ग म प ध नि (S R G m P D N). Раги: Alhaiya Bilawal, Durga.",
+ m:"Аджам (Ajam) — чистый мажорный тетрахорд.",h:"База для maj9, maj13 (избегает статичной 4-й ступени F).",
+ g:"Chord Chemistry: Cmaj9, C6/9 (V-2/V-3), внутренний голос 5 -> #5 -> 6 -> 7.",
+ chords:[{n:"Cmaj9 (V-2)",fr:2,dots:[[6,3,"R"],[5,2,"3"],[4,4,"7"],[3,4,"9"],[2,3,"5"]]},{n:"C6/9 (Открытый)",fr:2,dots:[[5,3,"R"],[4,2,"3"],[3,2,"6"],[2,3,"9"],[1,3,"5"]]},{n:"G/C (Полиаккорд)",fr:3,dots:[[6,8,"R"],[4,5,"5"],[3,4,"7"],[2,3,"9"]]},{n:"Cmaj7 (Drop-3)",fr:7,dots:[[6,8,"R"],[4,9,"7"],[3,9,"3"],[2,8,"5"]]}]},
+{c:"b",t:"2. Лидийский (Lydian #4)",f:"1 2 3 #4 5 6 7 | C D E F# G A B",iv:[0,2,4,6,7,9,11],ch:[6],
+ r:"Тхат Кальян — सा रे ग म तीव्र प ध नि (S R G M P D N). Королева вечера: Yaman, Bhupali.",
+ m:"Ajam Ushairan с повышенной 4-й ступенью.",h:"Главная светлая опора Холдсуорта (Cmaj13#11) — все 7 ступеней консонантны.",
+ g:"Полиаккорды D/C и Bm7/C поверх баса C (V-3 и V-4).",
+ chords:[{n:"Cmaj7#11 (Тед)",fr:2,dots:[[5,3,"R"],[4,4,"#11"],[3,4,"7"],[2,5,"3"]]},{n:"D/C (Лидийский)",fr:2,dots:[[5,3,"R"],[4,4,"#11"],[3,2,"6"],[2,3,"9"]]},{n:"Bm7/C (V-3)",fr:7,dots:[[6,8,"R"],[4,7,"7"],[3,7,"9"],[2,7,"#11"],[1,7,"7"]]},{n:"Cmaj13#11",fr:7,dots:[[6,8,"R"],[4,9,"7"],[3,9,"3"],[2,10,"6"],[1,8,"#11"]]}]},
+{c:"b",t:"3. Миксолидийский (b7)",f:"1 2 3 4 5 6 b7 | C D E F G A Bb",iv:[0,2,4,5,7,9,10],ch:[10],
+ r:"Тхат Кхамадж — सा रे ग म प ध नि कोमल (S R G m P D n). Раги: Khamaj, Desh, Tilak Kamod.",
+ m:"Раст (Rast) — 3-я и 7-я ступени на четверть тона ниже (E half-flat, B half-flat).",h:"В связке с Lydian Dominant для подвижных доминант.",
+ g:"C13sus4 -> C13, мягкие каденции Gm7/C и Bb/C.",
+ chords:[{n:"C13sus4 (Бас C)",fr:3,dots:[[5,3,"R"],[4,3,"4"],[3,3,"b7"],[2,5,"3"],[1,5,"6"]]},{n:"Gm7/C (V-2)",fr:3,dots:[[5,3,"R"],[4,5,"5"],[3,3,"b7"],[2,3,"9"],[1,3,"5"]]},{n:"C9 (Тесное V-1)",fr:2,dots:[[5,3,"R"],[4,2,"3"],[3,3,"b7"],[2,3,"9"]]},{n:"Bb/C (Каденция)",fr:5,dots:[[6,8,"R"],[4,8,"b7"],[3,7,"9"],[2,6,"4"]]}]},
+{c:"m",t:"4. Дорийский (b3, b7)",f:"1 2 b3 4 5 6 b7 | C D Eb F G A Bb",iv:[0,2,3,5,7,9,10],ch:[3,9],
+ r:"Тхат Кафи — सा रे ग कोमल म प ध नि कोमल (S R g m P D n). Раги: Kafi, Bageshree, Bhimpalasi.",
+ m:"Баяти (Bayati) / Хусейни — главный лирический макам.",h:"Основная минорная ось Холдсуорта: длинные легато-волны поверх Cm11 / Cm13.",
+ g:"Дорийский маятник Cm9 <-> F13/C, голосоведение в V-2 с натуральной 6-й (A).",
+ chords:[{n:"Cm9 (Классика)",fr:1,dots:[[5,3,"R"],[4,1,"b3"],[3,3,"b7"],[2,3,"9"]]},{n:"Cm13 (V-3)",fr:7,dots:[[6,8,"R"],[4,8,"b7"],[3,8,"b3"],[2,10,"6"],[1,8,"R"]]},{n:"F9/C (Маятник)",fr:1,dots:[[5,3,"R"],[4,3,"4"],[3,2,"6"],[2,4,"b3"]]},{n:"Cm11 (Квартовый)",fr:3,dots:[[5,3,"R"],[4,3,"4"],[3,3,"b7"],[2,4,"b3"],[1,3,"5"]]}]},
+{c:"m",t:"5. Эолийский (Натуральный минор)",f:"1 2 b3 4 5 b6 b7 | C D Eb F G Ab Bb",iv:[0,2,3,5,7,8,10],ch:[8],
+ r:"Тхат Асавари — सा रे ग कोमल म प ध कोमल नि कोमल (S R g m P d n). Раги: Darbari Kanada, Jaunpuri.",
+ m:"Нахаванд (Nahawand) — благородный восточный минор.",h:"Переходит в Мелодический минор при движении вверх.",
+ g:"Барочные пассакалии с хроматическим басом C -> B -> Bb -> A -> Ab -> G.",
+ chords:[{n:"Cm7 (Drop-3)",fr:7,dots:[[6,8,"R"],[4,8,"b7"],[3,8,"b3"],[2,8,"5"]]},{n:"Abmaj7/C (Барокко)",fr:3,dots:[[5,3,"R"],[4,6,"b6"],[3,5,"R"],[2,4,"b3"]]},{n:"Fm9/C (Подголосок)",fr:3,dots:[[5,3,"R"],[4,3,"4"],[3,5,"R"],[2,6,"4"],[1,4,"b6"]]},{n:"Cm(add9)",fr:3,dots:[[5,3,"R"],[4,5,"5"],[3,7,"9"],[2,4,"b3"]]}]},
+{c:"o",t:"6. Фригийский (b2, b3, b6, b7)",f:"1 b2 b3 4 5 b6 b7 | C Db Eb F G Ab Bb",iv:[0,1,3,5,7,8,10],ch:[1],
+ r:"Тхат Бхайрави — सा रे कोमल ग कोमल म प ध कोमल नि कोमल (S r g m P d n). Королева раг Bhairavi!",
+ m:"Курд (Kurd) — основа фламенко и ближневосточных баллад.",h:"Как Dorian b2 (2-й лад мелодического минора: Csus4(b9)).",
+ g:"Фригийские каденции в духе Баха: Dbmaj7/C -> Cm.",
+ chords:[{n:"Dbmaj7/C (Фриг.)",fr:3,dots:[[5,3,"R"],[4,6,"b6"],[3,5,"R"],[2,6,"4"],[1,4,"b6"]]},{n:"Csus4(b9)",fr:1,dots:[[5,3,"R"],[4,3,"4"],[3,5,"R"],[2,2,"b2"],[1,3,"5"]]},{n:"Bbm7/C",fr:1,dots:[[5,3,"R"],[4,3,"4"],[3,1,"b6"],[2,2,"b2"],[1,1,"4"]]},{n:"Cm7(b13)",fr:7,dots:[[6,8,"R"],[4,8,"b7"],[3,8,"b3"],[2,9,"b6"]]}]},
+{c:"o",t:"7. Двойной Гармонический / Хиджаз",f:"1 b2 3 4 5 b6 7(b7) | C Db E F G Ab B",iv:[0,1,4,5,7,8,11],ch:[1,4],
+ r:"Тхат Бхайрав — सा रे कोमल ग म प ध कोमल नि (S r G m P d N). Утренний рага-архетип Bhairav!",
+ m:"Хиджаз (Hijaz) и Хиджаз-Кар — увеличенная секунда (Db - E).",h:"5-й лад гармонического минора + Symmetrical Diminished (Half-Whole).",
+ g:"Гибриды Dbmaj7#11/C и уменьшённые септаккорды между C и Fm.",
+ chords:[{n:"C7(b9) Хиджаз",fr:1,dots:[[5,3,"R"],[4,2,"3"],[3,3,"b7"],[2,2,"b2"]]},{n:"Dbmaj7#11/C",fr:3,dots:[[5,3,"R"],[4,6,"b6"],[3,5,"R"],[2,5,"3"],[1,4,"b6"]]},{n:"Edim7/C",fr:1,dots:[[5,3,"R"],[4,2,"3"],[3,3,"b7"],[2,2,"b2"],[1,3,"5"]]},{n:"Cmaj7(b9)",fr:2,dots:[[5,3,"R"],[4,2,"3"],[3,4,"7"],[2,2,"b2"]]}]},
+{c:"o",t:"8. Закатные Purvi / Marwa",f:"1 b2 3 #4 5 b6 7 | C Db E F# G Ab B",iv:[0,1,4,6,7,8,11],ch:[1,6],
+ r:"Тхаты Purvi (S r G M P d N) и Marwa (S r G M D N — без 5-й ступени!).",m:"Athar Kurd / Nikriz — тритон и увеличенная секунда.",
+ h:"Надстройки maj7(b9, #11) и альтерированные доминанты.",g:"Хроматические альтерации баса и внутреннего голоса в каденциях.",
+ chords:[{n:"Cmaj7(b9,#11)",fr:2,dots:[[5,3,"R"],[4,4,"#11"],[3,4,"7"],[2,2,"b2"]]},{n:"F#dim/C (Marwa)",fr:2,dots:[[5,3,"R"],[4,4,"#11"],[3,5,"R"],[2,5,"3"]]},{n:"C7alt (#11,b9)",fr:2,dots:[[5,3,"R"],[4,2,"3"],[3,3,"b7"],[2,2,"b2"],[1,2,"#11"]]},{n:"Abmaj7#5/C",fr:3,dots:[[5,3,"R"],[4,6,"b6"],[3,5,"R"],[2,5,"3"],[1,7,"7"]]}]},
+{c:"o",t:"9. Тоди (Ультра-хроматический минор #4)",f:"1 b2 b3 #4 5 b6 7 | C Db Eb F# G Ab B",iv:[0,1,3,6,7,8,11],ch:[1,3,6],
+ r:"Тхат Тоди — सा रे कोमल ग कोमल म तीव्र प ध कोमल नि (S r g M P d N). Miyan ki Todi, Multani.",m:"Саба (Saba) / Nawa Athar — максимальная эмоциональная глубина.",
+ h:"4-й лад гармонического минора (Dorian #4) + Whole-Half Diminished.",g:"Уменьшённо-мажорные задержания (Bdim7/C -> C).",
+ chords:[{n:"Bdim7/C (Тоди)",fr:1,dots:[[5,3,"R"],[4,3,"4"],[3,4,"7"],[2,3,"9"],[1,4,"b6"]]},{n:"Cm(maj7)#11",fr:2,dots:[[5,3,"R"],[4,4,"#11"],[3,4,"7"],[2,4,"b3"]]},{n:"F#7b5/C",fr:2,dots:[[5,3,"R"],[4,4,"#11"],[3,3,"b7"],[2,5,"3"]]},{n:"Abm(maj7)/C",fr:3,dots:[[5,3,"R"],[4,6,"b6"],[3,4,"7"],[2,4,"b3"]]}]},
+{c:"m",t:"10. Пентатоника Малкаунс",f:"1 b3 4 b6 b7 | C Eb F Ab Bb",iv:[0,3,5,8,10],ch:[3,8],
+ r:"Рага Малкаунс (Malkauns) — सा ग कोमल म ध कोमल नि कोमल (S g m d n — без 2-й и 5-й!).",m:"Суфийские пентатонические обороты Нахаванда.",
+ h:"Широкие квартовые и квинтовые скачки вместо блюзовых боксов.",g:"Прозрачные квартовые аккорды (Quartal Voicings: C - F - Bb - Eb).",
+ chords:[{n:"Quartal 1 (C-F-Bb-Eb)",fr:3,dots:[[5,3,"R"],[4,3,"4"],[3,3,"b7"],[2,4,"b3"]]},{n:"Quartal 2 (Выше)",fr:7,dots:[[6,8,"R"],[5,8,"4"],[4,8,"b7"],[3,8,"b3"]]},{n:"Ab6/C (Малкаунс)",fr:3,dots:[[5,3,"R"],[4,6,"b6"],[3,5,"R"],[2,6,"4"]]},{n:"Fm7/C",fr:1,dots:[[5,3,"R"],[4,3,"4"],[3,1,"b6"],[2,4,"b3"]]}]},
+{c:"s",t:"11. Мелодический Минор / Лидийский Увеличенный",f:"1 2 b3 4 5 6 7 | 3-й лад: C D E F# G# A B",iv:[0,2,3,5,7,9,11],ch:[3,11],
+ r:"Рага Патдип (Patdeep) — सा रे ग कोमल म प ध नि (S R g m P D N).",m:"Современные джаз-макам синтезы (Ануар Браэм, Раби Абу-Халиль).",
+ h:"Святой Грааль Холдсуорта: Cm(maj9), Lydian Augmented, Altered.",g:"Минорно-мажорный Cm(maj9) в V-2 и V-3 как переходный аккорд.",
+ chords:[{n:"Cm(maj9) (Тед)",fr:1,dots:[[5,3,"R"],[4,1,"b3"],[3,4,"7"],[2,3,"9"]]},{n:"Cmaj7#5#11 (Lyd.Aug)",fr:2,dots:[[5,3,"R"],[4,2,"3"],[3,4,"7"],[2,5,"3"],[1,4,"#5"]]},{n:"Cm6/9 (V-2)",fr:1,dots:[[5,3,"R"],[4,1,"b3"],[3,2,"6"],[2,3,"9"]]},{n:"B7alt/C (7-й лад)",fr:7,dots:[[6,8,"R"],[4,7,"7"],[3,8,"b3"],[2,8,"5"],[1,8,"R"]]}]},
+{c:"s",t:"12. Симметричная Уменьшённая (8 нот)",f:"1 b2 #2 3 #4 5 6 b7 | C Db D# E F# G A Bb",iv:[0,1,3,4,6,7,9,10],ch:[1,3,6],
+ r:"Хроматические связки раги Lalit (S r G m M d N — два Мадхьяма подряд!).",m:"Комбинированные макамы Сузнак и Занджаран по малым терциям.",
+ h:"Фирменное оружие Холдсуорта для острых доминант C13b9#11.",g:"Проходящие уменьшённые dim7 между всеми ступенями диатоники.",
+ chords:[{n:"C13(b9,#11) (Холдс.)",fr:2,dots:[[5,3,"R"],[4,2,"3"],[3,3,"b7"],[2,2,"b2"],[1,5,"6"]]},{n:"Cdim7 (Позиция 1)",fr:1,dots:[[5,3,"R"],[4,4,"#11"],[3,2,"6"],[2,4,"b3"]]},{n:"Cdim7 (+3 лада)",fr:4,dots:[[5,6,"b3"],[4,7,"6"],[3,5,"R"],[2,7,"#11"]]},{n:"C7(#9,#11)",fr:2,dots:[[5,3,"R"],[4,2,"3"],[3,3,"b7"],[2,4,"#9"],[1,2,"#11"]]}]},
+{c:"s",t:"13. Лады Оливье Мессиана (Modes 2, 3, 6)",f:"Mode 3: C D Eb E F# G Ab Bb B (9 нот)",iv:[0,2,3,4,6,7,8,10,11],ch:[3,4,6,8],
+ r:"Смешанные Mishra-раги (Mishra Pilu, Mishra Khamaj).",m:"Модуляции по большим терциям (Ajam -> Hijaz -> Rast).",
+ h:"Секретный источник гармонии Холдсуорта для неземных аккордовых прогрессий.",g:"Симметричное деление октавы на 3 части (C - E - Ab) для модуляций.",
+ chords:[{n:"Cmaj7(#9,#11) M3",fr:2,dots:[[5,3,"R"],[4,2,"3"],[3,4,"7"],[2,4,"#9"],[1,2,"#11"]]},{n:"Emaj7/C (Большая 3)",fr:3,dots:[[5,3,"R"],[4,6,"b6"],[3,4,"7"],[2,5,"3"],[1,4,"b6"]]},{n:"Abmaj7/C (Симм. 3)",fr:3,dots:[[5,3,"R"],[4,6,"b6"],[3,5,"R"],[2,4,"b3"],[1,3,"5"]]},{n:"C9(#11,b13)",fr:2,dots:[[5,3,"R"],[4,2,"3"],[3,3,"b7"],[2,3,"9"],[1,4,"b6"]]}]},
+{c:"s",t:"14. Целотонный Лад (Whole-Tone)",f:"1 2 3 #4 #5 b7 | C D E F# G# Bb (6 нот)",iv:[0,2,4,6,8,10],ch:[6,8],
+ r:"Рага Gopika Basant / Simhendramadhyamam (верхний тетрахорд).",m:"Импрессионистские переходы в современной арабской инструментальной музыке.",
+ h:"В связке с Lydian Augmented для ощущения невесомости без тоники.",g:"Увеличенные трезвучия (Caug) и аккорды C9#5.",
+ chords:[{n:"C9(#5,#11) Whole",fr:2,dots:[[5,3,"R"],[4,2,"3"],[3,3,"b7"],[2,3,"9"],[1,4,"#5"]]},{n:"Caug (Трезвучие)",fr:1,dots:[[5,3,"R"],[4,2,"3"],[3,1,"#5"],[2,1,"R"]]},{n:"D/C (Целотонный)",fr:2,dots:[[5,3,"R"],[4,4,"#11"],[3,3,"b7"],[2,3,"9"]]},{n:"F#7b5/C",fr:2,dots:[[5,3,"R"],[4,4,"#11"],[3,3,"b7"],[2,5,"3"]]}]}
+];
+
+const TED_FAMILIES = [
+  { fam: "Минорные (m7 / m9 / m11)", items: [
+    { n:"m7 (6-я стр.)", base:5, dots:[[6,5,"R"],[4,5,"b7"],[3,5,"b3"],[2,5,"5"]] },
+    { n:"m7 (5-я стр.)", base:0, dots:[[5,0,"R"],[4,2,"5"],[3,0,"b7"],[2,1,"b3"]] },
+    { n:"m7(11) [○=11]", base:5, dots:[[6,5,"R"],[4,5,"b7"],[3,5,"b3"],[2,5,"5"],[1,3,"11",1]] },
+    { n:"m9 (Тесное)", base:10, dots:[[5,12,"R"],[4,10,"b3"],[3,12,"b7"],[2,12,"9"]] },
+    { n:"m9 (5-я стр.)", base:0, dots:[[5,0,"R"],[3,0,"b7"],[2,0,"9"],[1,3,"b3"]] },
+    { n:"m11 (Квартовый)", base:3, dots:[[6,5,"R"],[5,5,"4"],[4,5,"b7"],[3,5,"b3"],[2,5,"5"]] },
+    { n:"m11 (Сдвиг →)", base:3, dots:[[5,0,"R"],[4,5,"b7"],[3,5,"b3"],[2,3,"4"],[1,3,"5"]] }
+  ]},
+  { fam: "Полууменьшённые и Минор-6 (m7b5 / m6 / m6/9)", items: [
+    { n:"m7b5 (6-я стр.)", base:4, dots:[[6,5,"R"],[4,5,"b7"],[3,5,"b3"],[2,4,"b5"]] },
+    { n:"m7b5(9) [○=9]", base:7, dots:[[4,7,"R"],[3,8,"b5"],[2,8,"b7"],[1,8,"b3"],[1,7,"9",1]] },
+    { n:"m6 (Барокко)", base:4, dots:[[6,5,"R"],[4,4,"6"],[3,5,"b3"],[2,5,"5"]] },
+    { n:"m6(11) [○=11]", base:8, dots:[[4,7,"R"],[3,9,"5"],[2,10,"6"],[1,8,"b3"],[1,10,"11",1]] },
+    { n:"m6/9 (V-2)", base:10, dots:[[5,12,"R"],[4,10,"b3"],[3,11,"6"],[2,12,"9"]] },
+    { n:"m6/9 (Сдвиг →)", base:5, dots:[[6,5,"R"],[5,7,"5"],[4,4,"6"],[3,4,"9"],[2,5,"5"]] }
+  ]},
+  { fam: "Доминанты (7 / 7(6) / 7(9) / 11 / 13sus)", items: [
+    { n:"7 (6-я стр.)", base:5, dots:[[6,5,"R"],[4,5,"b7"],[3,6,"3"],[2,5,"5"]] },
+    { n:"7(6) [○=13]", base:5, dots:[[6,5,"R"],[4,5,"b7"],[3,6,"3"],[2,7,"13",1]] },
+    { n:"7(9) [○=9]", base:9, dots:[[5,12,"R"],[4,11,"3"],[3,12,"b7"],[2,12,"9",1]] },
+    { n:"A11 / 7sus4", base:3, dots:[[5,0,"R"],[4,5,"b7"],[3,4,"9"],[2,3,"4"],[1,5,"R"]] },
+    { n:"13sus4 (V-3)", base:5, dots:[[6,5,"R"],[4,5,"b7"],[3,7,"9"],[2,7,"13"],[1,5,"R"]] },
+    { n:"9(13) (Джаз)", base:4, dots:[[6,5,"R"],[4,5,"b7"],[3,4,"9"],[2,7,"13"],[1,5,"R"]] }
+  ]},
+  { fam: "Альтерированные и Симметричные (7#9 / 7+ / 7b5 / 13b9 / 13#11)", items: [
+    { n:"7#9 (Хендрикс/Тед)", base:11, dots:[[5,12,"R"],[4,11,"3"],[3,12,"b7"],[2,13,"#9"]] },
+    { n:"7+ (Увеличенный)", base:5, dots:[[6,5,"R"],[4,5,"b7"],[3,6,"3"],[2,6,"#5"]] },
+    { n:"7b5 (Тритон)", base:5, dots:[[6,5,"R"],[4,5,"b7"],[3,6,"3"],[2,4,"b5"]] },
+    { n:"13(#11) Лид.Дом.", base:4, dots:[[6,5,"R"],[4,5,"b7"],[3,6,"3"],[2,7,"13"],[1,4,"#11"]] },
+    { n:"13(b9) (Уменьш.)", base:4, dots:[[6,5,"R"],[4,5,"b7"],[3,6,"3"],[2,7,"13"],[1,6,"b9"]] },
+    { n:"INVISIBLE CHORD", base:1, dots:[] }
+  ]}
+];
+
+let masterRoot = 9; // По умолчанию A (Ля), как на стр. 15 Chord Chemistry!
+
+const DEG_NAMES = ["R","b2","9","b3","3","4","#11","5","b6","13","b7","7"];
+let bRoot = 0, bStartFret = 1, bGrid = {}, bSeq = JSON.parse(localStorage.getItem("ted_seq_v1") || "[]");
+
+function showView(v, btn) {
+  document.querySelectorAll(".bar .btn").forEach(x => x.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("box").style.display = (v === "cards") ? "grid" : "none";
+  document.getElementById("ted-page").style.display = (v === "ted") ? "block" : "none";
+  document.getElementById("hold-page").style.display = (v === "hold") ? "block" : "none";
+  document.getElementById("builder-page").style.display = (v === "builder") ? "block" : "none";
+  if (v === "ted") renderTedPage();
+  if (v === "hold") renderHoldPage();
+  if (v === "builder") renderBuilder();
+}
+const origFlt2 = flt;
+flt = function(c, b) {
+  const bp = document.getElementById("builder-page");
+  if (bp) bp.style.display = "none";
+  origFlt2(c, b);
+};
+
+function toggleCell(strNum, relFret) {
+  const k = `${strNum}_${relFret}`;
+  if (!bGrid[k]) bGrid[k] = 1;       // 1 = ● основной тон
+  else if (bGrid[k] === 1) bGrid[k] = 2; // 2 = ○ надстройка в скобках
+  else delete bGrid[k];
+  renderBuilder();
+}
+
+function addChordToSeq() {
+  const name = document.getElementById("b-name").value.trim() || "Без названия";
+  const dots = [];
+  Object.keys(bGrid).forEach(k => {
+    const [s, rf] = k.split("_").map(Number);
+    const absFret = (rf === 0) ? 0 : (bStartFret + rf - 1);
+    const pc = (OPEN[s - 1] + absFret) % 12;
+    const deg = DEG_NAMES[(pc - bRoot + 12) % 12];
+    dots.push([s, absFret, deg, bGrid[k] === 2 ? 1 : 0]);
+  });
+  if (!dots.length) return;
+  bSeq.push({ name, root: bRoot, baseFret: bStartFret, dots });
+  localStorage.setItem("ted_seq_v1", JSON.stringify(bSeq));
+  bGrid = {};
+  document.getElementById("b-name").value = "";
+  renderBuilder();
+}
+
+function delSeq(idx) {
+  bSeq.splice(idx, 1);
+  localStorage.setItem("ted_seq_v1", JSON.stringify(bSeq));
+  renderBuilder();
+}
+
+function exportSeq() {
+  const blob = new Blob([JSON.stringify(bSeq, null, 2)], {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `Мои_Аккорды_${NOTES[bRoot]}.json`;
+  a.click();
+}
+
+function importSeq(ev) {
+  const f = ev.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { bSeq = JSON.parse(r.result); localStorage.setItem("ted_seq_v1", JSON.stringify(bSeq)); renderBuilder(); };
+  r.readAsText(f);
+}
+
+function renderBuilder() {
+  const rName = NOTES[bRoot];
+  let rootBtns = NOTES.map((n, i) => `<button class="btn ${i===bRoot?'active':''}" style="padding:6px 10px" onclick="bRoot=${i};renderBuilder()">${n}</button>`).join("");
+  const W=240, H=230, L=38, T=32, dx=34, dy=36;
+  let editorSvg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="background:#0b0d11;border:1px solid var(--a);border-radius:10px;cursor:pointer">`;
+  editorSvg += `<text x="6" y="22" fill="#f0c065" font-size="14" font-weight="bold" font-family="Menlo">${bStartFret}fr</text>`;
+  for (let i=0; i<=5; i++) editorSvg += `<line x1="${L}" y1="${T+i*dy}" x2="${L+5*dx}" y2="${T+i*dy}" stroke="#4a536b" stroke-width="${i===0&&bStartFret===1?4:1.2}"/>`;
+  for (let s=0; s<6; s++) editorSvg += `<line x1="${L+s*dx}" y1="${T}" x2="${L+s*dx}" y2="${T+5*dy}" stroke="#7b86a6" stroke-width="1.6"/>`;
+  for (let strNum=6; strNum>=1; strNum--) {
+    const x = L + (6 - strNum) * dx;
+    // Открытая струна (relFret=0)
+    const k0 = `${strNum}_0`;
+    editorSvg += `<circle cx="${x}" cy="15" r="10" fill="transparent" onclick="toggleCell(${strNum},0)"/>`;
+    if (bGrid[k0]) {
+      const pc0 = OPEN[strNum - 1] % 12, deg0 = DEG_NAMES[(pc0 - bRoot + 12) % 12];
+      editorSvg += `<circle cx="${x}" cy="15" r="9" fill="#0b0d11" stroke="#f0c065" stroke-width="2" onclick="toggleCell(${strNum},0)"/><text x="${x}" y="18.5" text-anchor="middle" fill="#f0c065" font-size="10" font-weight="bold" font-family="Menlo" onclick="toggleCell(${strNum},0)">${deg0}</text>`;
+    }
+    for (let rf=1; rf<=5; rf++) {
+      const y = T + (rf - 0.5) * dy, k = `${strNum}_${rf}`, st = bGrid[k] || 0;
+      editorSvg += `<rect x="${x-15}" y="${y-16}" width="30" height="32" fill="transparent" onclick="toggleCell(${strNum},${rf})"/>`;
+      if (st > 0) {
+        const absF = bStartFret + rf - 1, pc = (OPEN[strNum - 1] + absF) % 12, deg = DEG_NAMES[(pc - bRoot + 12) % 12];
+        if (st === 2) {
+          editorSvg += `<circle cx="${x}" cy="${y}" r="12" fill="#0b0d11" stroke="#fff" stroke-width="2.5" onclick="toggleCell(${strNum},${rf})"/><text x="${x}" y="${y+4}" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="bold" font-family="Menlo" onclick="toggleCell(${strNum},${rf})">${deg}</text>`;
+        } else {
+          const fill = deg === "R" ? "#f0c065" : "#63e073";
+          editorSvg += `<circle cx="${x}" cy="${y}" r="12" fill="${fill}" onclick="toggleCell(${strNum},${rf})"/><text x="${x}" y="${y+4}" text-anchor="middle" fill="#090b0e" font-size="11.5" font-weight="bold" font-family="Menlo" onclick="toggleCell(${strNum},${rf})">${deg}</text>`;
+        }
+      }
+    }
+  }
+  editorSvg += `</svg>`;
+
+  let seqHtml = `<div class="ted-grid" style="margin-top:16px">`;
+  bSeq.forEach((item, idx) => {
+    const shift = (bRoot - item.root + 12) % 12;
+    let minF = 99, maxF = 0;
+    const sDots = item.dots.map(d => {
+      let f = (d[1] === 0 && shift === 0) ? 0 : (d[1] + shift);
+      if (f > 15 && item.dots.every(x => x[1] + shift > 12)) f -= 12;
+      if (f > 0) { minF = Math.min(minF, f); maxF = Math.max(maxF, f); }
+      return [d[0], f, d[2], d[3]];
+    });
+    let baseF = (minF === 99) ? 1 : Math.max(1, minF);
+    if (maxF - baseF > 4) baseF = maxF - 4;
+    const w2=176, h2=172, l2=28, t2=22, dx2=25, dy2=27;
+    let svg = `<svg class="chord" width="${w2}" height="${h2}" viewBox="0 0 ${w2} ${h2}"><text x="4" y="16" fill="#f0c065" font-size="12" font-family="Menlo">${baseF}fr</text>`;
+    for (let i=0; i<=5; i++) svg += `<line x1="${l2}" y1="${t2+i*dy2}" x2="${l2+5*dx2}" y2="${t2+i*dy2}" stroke="#444c63" stroke-width="${i===0&&baseF===1?3.5:1}"/>`;
+    for (let s=0; s<6; s++) svg += `<line x1="${l2+s*dx2}" y1="${t2}" x2="${l2+s*dx2}" y2="${t2+5*dy2}" stroke="#6c7693" stroke-width="1.4"/>`;
+    sDots.forEach(([sn, fr, lbl, isOpt]) => {
+      const x = l2 + (6 - sn) * dx2;
+      if (fr === 0) svg += `<circle cx="${x}" cy="11" r="6" fill="none" stroke="#f0c065" stroke-width="2"/>`;
+      else {
+        const rf = fr - baseF + 1;
+        if (rf >= 1 && rf <= 5) {
+          const y = t2 + (rf - 0.5) * dy2;
+          if (isOpt) svg += `<circle cx="${x}" cy="${y}" r="9.5" fill="#0b0d11" stroke="#fff" stroke-width="2.2"/><text x="${x}" y="${y+3.5}" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold" font-family="Menlo">${lbl}</text>`;
+          else { const fl = lbl==="R"?"#f0c065":"#63e073"; svg += `<circle cx="${x}" cy="${y}" r="9.5" fill="${fl}"/><text x="${x}" y="${y+3.5}" text-anchor="middle" fill="#090b0e" font-size="10.5" font-weight="bold" font-family="Menlo">${lbl}</text>`; }
+        }
+      }
+    });
+    svg += `</svg>`;
+    const prefix = (bRoot === item.root) ? "" : `[${rName}] `;
+    seqHtml += `<div class="tcard"><div class="ttitle">${prefix}${item.name} <span style="color:var(--r);cursor:pointer;float:right" onclick="delSeq(${idx})">✕</span></div>${svg}</div>`;
+  });
+  seqHtml += `</div>`;
+
+  document.getElementById("builder-page").innerHTML = `<div class="sec">
+    <h3 style="color:var(--g)">Свой Конструктор Сеток (6 струн × 5 ладов) — Тоника: <span style="color:var(--a)">${rName}</span></h3>
+    <div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="color:var(--m)">Тональность / Тоника (транспонирует всю цепочку):</span>${rootBtns}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start;background:#101319;padding:16px;border-radius:12px;border:1px solid var(--b)">
+      <div>${editorSvg}<div style="font-size:12.5px;color:var(--m);margin-top:6px">1 клик = ● тон | 2 клика = ○ надстройка | 3 клика = убрать</div></div>
+      <div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:10px">
+        <div><label style="color:var(--m);font-size:14px">Начальный лад сетки: </label>
+          <button class="btn" style="padding:5px 11px" onclick="bStartFret=Math.max(1,bStartFret-1);renderBuilder()">−</button>
+          <b style="margin:0 10px;font-size:17px;color:var(--g)">${bStartFret} лад</b>
+          <button class="btn" style="padding:5px 11px" onclick="bStartFret=Math.min(15,bStartFret+1);renderBuilder()">+</button>
+        </div>
+        <input id="b-name" placeholder="Название аккорда (например: Cmaj9#11 V-3 или F#7b5/C)..." style="max-width:420px">
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          <button class="btn active" onclick="addChordToSeq()">+ Добавить в мою цепочку</button>
+          <button class="btn" onclick="bGrid={};renderBuilder()">Очистить сетку</button>
+          <button class="btn" style="border-color:var(--gn);color:var(--gn)" onclick="exportSeq()">💾 Сохранить в файл (.json)</button>
+          <label class="btn" style="cursor:pointer">📂 Загрузить (.json)<input type="file" accept=".json" style="display:none" onchange="importSeq(event)"></label>
+        </div>
+      </div>
+    </div>
+    <h4 style="color:var(--a);margin:18px 0 4px;font-size:17px">Моя аккордовая последовательность (${bSeq.length}):</h4>${seqHtml}
+  </div>`;
+}
+
+function _unused_showView(v, btn) {
+  document.querySelectorAll(".bar .btn").forEach(x => x.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("box").style.display = (v === "cards") ? "grid" : "none";
+  document.getElementById("ted-page").style.display = (v === "ted") ? "block" : "none";
+  document.getElementById("hold-page").style.display = (v === "hold") ? "block" : "none";
+  if (v === "ted") renderTedPage();
+  if (v === "hold") renderHoldPage();
+}
+const origFlt = flt;
+flt = function(c, b) {
+  document.getElementById("box").style.display = "grid";
+  document.getElementById("ted-page").style.display = "none";
+  document.getElementById("hold-page").style.display = "none";
+  origFlt(c, b);
+};
+
+function renderTedPage() {
+  const rName = NOTES[masterRoot];
+  const shift = (masterRoot - 9 + 12) % 12; // Сдвиг относительно A (9)
+  let rootBtns = NOTES.map((n, i) => `<button class="btn ${i===masterRoot?'active':''}" style="padding:6px 10px" onclick="masterRoot=${i};renderTedPage()">${n}</button>`).join("");
+  let html = `<div class="sec"><h3 style="color:var(--gn)">Энциклопедия Теда Грина (Chord Chemistry, стр. 15) — Тоника: <span style="color:var(--g)">${rName}</span></h3>
+  <div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="color:var(--m);margin-right:6px">Выбор тоники:</span>${rootBtns}</div>
+  <div style="color:var(--m);font-size:13.5px;margin-bottom:14px">Обозначения Теда Грина: <b style="color:var(--g)">● Золотой</b> = тоника, <b style="color:var(--gn)">● Зелёный</b> = основные тоны аккорда, <b style="color:#fff">○ Пустой кружок</b> = опциональные надстройки в скобках (9), (11), (13).</div>`;
+
+  TED_FAMILIES.forEach(group => {
+    html += `<h4 style="color:var(--a);margin:18px 0 10px;font-size:17px;border-bottom:1px solid var(--b);padding-bottom:4px">${rName} — ${group.fam}</h4><div class="ted-grid">`;
+    group.items.forEach(ch => {
+      let minF = 99, maxF = 0;
+      const shiftedDots = ch.dots.map(d => {
+        let f = d[1] + shift;
+        if (f > 14 && ch.dots.every(x => x[1] + shift > 12)) f -= 12;
+        if (f > 0) { minF = Math.min(minF, f); maxF = Math.max(maxF, f); }
+        return [d[0], f, d[2], d[3] || 0];
+      });
+      let baseF = (minF === 99) ? 1 : Math.max(1, minF);
+      if (maxF - baseF > 4) baseF = maxF - 4;
+      const W=176, H=172, L=28, T=22, dx=25, dy=27;
+      let svg = `<svg class="chord" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+      if (ch.dots.length > 0) svg += `<text x="4" y="16" fill="#f0c065" font-size="12" font-family="Menlo">${baseF}fr</text>`;
+      for (let i=0; i<=5; i++) svg += `<line x1="${L}" y1="${T+i*dy}" x2="${L+5*dx}" y2="${T+i*dy}" stroke="#444c63" stroke-width="${i===0&&baseF===1&&ch.dots.length>0?3.5:1}"/>`;
+      for (let s=0; s<6; s++) svg += `<line x1="${L+s*dx}" y1="${T}" x2="${L+s*dx}" y2="${T+5*dy}" stroke="#6c7693" stroke-width="1.4"/>`;
+      shiftedDots.forEach(([strNum, fret, lbl, isOpt]) => {
+        const x = L + (6 - strNum) * dx;
+        if (fret === 0) {
+          svg += `<circle cx="${x}" cy="11" r="6" fill="none" stroke="#f0c065" stroke-width="2"/>`;
+        } else {
+          const relF = fret - baseF + 1;
+          if (relF >= 1 && relF <= 5) {
+            const y = T + (relF - 0.5) * dy;
+            if (isOpt) {
+              svg += `<circle cx="${x}" cy="${y}" r="9.5" fill="#0b0d11" stroke="#fff" stroke-width="2.2"/><text x="${x}" y="${y+3.5}" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold" font-family="Menlo">${lbl}</text>`;
+            } else {
+              const fill = lbl === "R" ? "#f0c065" : "#63e073";
+              svg += `<circle cx="${x}" cy="${y}" r="9.5" fill="${fill}"/><text x="${x}" y="${y+3.5}" text-anchor="middle" fill="#090b0e" font-size="10.5" font-weight="bold" font-family="Menlo">${lbl}</text>`;
+            }
+          }
+        }
+      });
+      svg += `</svg>`;
+      const title = ch.n === "INVISIBLE CHORD" ? "INVISIBLE CHORD" : `${rName}${ch.n}`;
+      html += `<div class="tcard"><div class="ttitle">${title}</div>${svg}</div>`;
+    });
+    html += `</div>`;
+  });
+  html += `</div>`;
+  document.getElementById("ted-page").innerHTML = html;
+}
+
+function renderHoldPage() {
+  const rName = NOTES[masterRoot];
+  let rootBtns = NOTES.map((n, i) => `<button class="btn ${i===masterRoot?'active':''}" style="padding:6px 10px" onclick="masterRoot=${i};renderHoldPage()">${n}</button>`).join("");
+  const holdScales = [
+    { name: "Лидийский (Lydian #4)", iv:[0,2,4,6,7,9,11], desc: "Главный светлый остров Холдсуорта: аккорды maj13#11 без avoid-нот." },
+    { name: "Мелодический минор (Melodic Minor)", iv:[0,2,3,5,7,9,11], desc: "Основа легато-линий: Cm(maj9), Lydian Augmented, Altered." },
+    { name: "Лидийский увеличенный (Lydian Aug)", iv:[0,2,4,6,8,9,11], desc: "3-й лад мелодического минора: космическое созвучие maj7#5#11." },
+    { name: "Симметричный уменьшённый (Half-Whole)", iv:[0,1,3,4,6,7,9,10], desc: "8 нот: свободный перенос аппликатуры каждые 3 лада по грифу." },
+    { name: "Лад Мессиана №3 (Messiaen Mode 3)", iv:[0,2,3,4,6,7,8,10,11], desc: "9 нот, симметрия по большим терциям — секретный источник гармонии Холдсуорта." },
+    { name: "Целотонный (Whole-Tone)", iv:[0,2,4,6,8,10], desc: "6 нот: полное отсутствие тяготения, парящие фразы." }
+  ];
+  let html = `<div class="sec"><h3 style="color:var(--v)">Лаборатория Аллана Холдсуорта (Острова «4 ноты на струну» — 4NPS) — Тоника: <span style="color:var(--g)">${rName}</span></h3>
+  <div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="color:var(--m);margin-right:6px">Выбор тоники:</span>${rootBtns}</div>
+  <div class="hold-grid">`;
+  holdScales.forEach(sc => {
+    const absNotes = sc.iv.map(x => (masterRoot + x) % 12);
+    let rows = "";
+    for (let s = 0; s < 6; s++) {
+      let n4 = [];
+      for (let f = 3; f <= 12 && n4.length < 4; f++) {
+        const pc = (OPEN[s] + f) % 12;
+        if (absNotes.includes(pc)) n4.push(`${f} (${NOTES[pc]})`);
+      }
+      rows += `<div style="font-family:Menlo,monospace;font-size:18.5px;line-height:1.45;padding:5px 0;border-bottom:1px solid #2a3040"><b>${STR_NAMES[s]}:</b> ${n4.join(" — ")}</div>`;
+    }
+    html += `<div style="background:#101319;border:1px solid #353c4f;border-radius:12px;padding:14px">
+      <div style="color:var(--v);font-weight:800;font-size:16px;margin-bottom:4px">${rName} ${sc.name}</div>
+      <div style="color:var(--m);font-size:13px;margin-bottom:8px">${sc.desc}</div>${rows}</div>`;
+  });
+  html += `</div></div>`;
+  document.getElementById("hold-page").innerHTML = html;
+}
+
+let cur="all", lblMode=0, activeItem=null;
+function flt(c,b){cur=c;document.querySelectorAll(".bar .btn").forEach(x=>x.classList.remove("active"));b.classList.add("active");draw();}
+function draw(){const q=document.getElementById("q").value.toLowerCase();const box=document.getElementById("box");box.innerHTML="";
+D.forEach((i,idx)=>{if((cur==="all"||i.c===cur)&&(!q||JSON.stringify(i).toLowerCase().includes(q))){
+box.innerHTML+=`<div class="card"><div class="ch"><div class="ct" onclick="openM(${idx})">${i.t} ↗</div><div class="fm">${i.f}</div></div>
+<div class="row"><span class="tag tr">Индия</span>${i.r}</div><div class="row"><span class="tag tm">Макам</span>${i.m}</div>
+<div class="row"><span class="tag th">Холдсуорт</span>${i.h}</div><div class="row"><span class="tag tt">Тед Грин</span>${i.g}</div></div>`;}});}
+function getLbl(pc){return lblMode===0?NOTES[pc]:(lblMode===1?["1","b2","2","b3","3","4","#4","5","b6","6","b7","7"][pc]:SWARA[pc]);}
+function toggleLbl(){lblMode=(lblMode+1)%3;document.getElementById("lbl-btn").textContent="Подписи: "+["Ноты (C D E)","Ступени (1 2 #4)","Свары (S R M)"][lblMode];if(activeItem!==null)openM(activeItem);}
+
+const DEG_LBL = ["R","b2","2","b3","3","4","#4","5","b6","6","b7","7"];
+const ROMAN = ["I","II","III","IV","V","VI","VII","VIII","IX"];
+let stRoot = 0;
+let stCustom = JSON.parse(localStorage.getItem("student_7fb_v1") || "{}");
+let stPinned = null;
+
+function buildDegreeChord(scaleIv, degIdx, rootPc) {
+  const n = scaleIv.length;
+  const rOff = scaleIv[degIdx];
+  const t3 = scaleIv[(degIdx + 2) % n];
+  const t5 = scaleIv[(degIdx + 4) % n];
+  const t7 = scaleIv[(degIdx + 6) % n];
+  const chordPcs = [rOff, t3, t5, t7].map(x => (rootPc + x) % 12);
+  const absRoot = (rootPc + rOff) % 12;
+  let baseF = 3;
+  for (let f = 1; f <= 12; f++) {
+    if ((OPEN[4] + f) % 12 === absRoot) { baseF = f; break; }
+  }
+  const dots = [{ s: 5, f: baseF, pc: absRoot, deg: "R" }];
+  [4, 3, 2, 1].forEach(sNum => {
+    for (let f = Math.max(0, baseF - 1); f <= Math.min(24, baseF + 3); f++) {
+      const pc = (OPEN[sNum - 1] + f) % 12;
+      if (chordPcs.includes(pc) && !dots.some(d => d.pc === pc && d.s !== 5)) {
+        dots.push({ s: sNum, f: f, pc: pc, deg: DEG_LBL[(pc - absRoot + 12) % 12] });
+        break;
+      }
+    }
+  });
+  const ivSet = new Set([t3, t5, t7].map(x => (x - rOff + 12) % 12));
+  let q = "chord";
+  if (ivSet.has(4) && ivSet.has(7) && ivSet.has(11)) q = "maj7";
+  else if (ivSet.has(4) && ivSet.has(7) && ivSet.has(10)) q = "7";
+  else if (ivSet.has(3) && ivSet.has(7) && ivSet.has(10)) q = "m7";
+  else if (ivSet.has(3) && ivSet.has(6) && ivSet.has(10)) q = "m7b5";
+  else if (ivSet.has(3) && ivSet.has(6) && ivSet.has(9)) q = "dim7";
+  else if (ivSet.has(3) && ivSet.has(7) && ivSet.has(11)) q = "m(maj7)";
+  else if (ivSet.has(4) && ivSet.has(8)) q = "maj7#5";
+  return { chordName: NOTES[absRoot] + q, dots };
+}
+
+function toggleStudentDot(modeIdx, degIdx, sNum, fret) {
+  const key = `${modeIdx}_${stRoot}_${degIdx}`;
+  if (!stCustom[key]) {
+    const def = buildDegreeChord(D[modeIdx].iv, degIdx, stRoot);
+    stCustom[key] = { name: def.chordName + " (ред.)", dots: def.dots.map(x => ({s:x.s, f:x.f, pc:x.pc})) };
+  }
+  const arr = stCustom[key].dots;
+  const exIdx = arr.findIndex(x => x.s === sNum && x.f === fret);
+  if (exIdx >= 0) arr.splice(exIdx, 1);
+  else {
+    const sameS = arr.findIndex(x => x.s === sNum);
+    if (sameS >= 0) arr.splice(sameS, 1);
+    arr.push({ s: sNum, f: fret, pc: (OPEN[sNum - 1] + fret) % 12 });
+  }
+  localStorage.setItem("student_7fb_v1", JSON.stringify(stCustom));
+  openM(modeIdx);
+}
+function resetDegree(modeIdx, degIdx) {
+  delete stCustom[`${modeIdx}_${stRoot}_${degIdx}`];
+  localStorage.setItem("student_7fb_v1", JSON.stringify(stCustom));
+  openM(modeIdx);
+}
+function saveDegreeArchive(modeIdx, degIdx) {
+  const key = `${modeIdx}_${stRoot}_${degIdx}`;
+  const item = D[modeIdx];
+  const curObj = stCustom[key] || buildDegreeChord(item.iv, degIdx, stRoot);
+  const title = prompt("Название для архива:", `${NOTES[stRoot]} ${item.t.split('.')[1].trim()} — ${ROMAN[degIdx]} (${curObj.name || curObj.chordName})`);
+  if (!title) return;
+  const dotsForSeq = (curObj.dots || []).map(d => [d.s, d.f, DEG_LBL[(d.pc - stRoot + 12) % 12], 0]);
+  bSeq.push({ name: title, root: stRoot, baseFret: 1, dots: dotsForSeq });
+  localStorage.setItem("ted_seq_v1", JSON.stringify(bSeq));
+  alert("✅ Сохранено в архив!");
+}
+function renderOneFretboard(modeIdx, degIdx, isPinned) {
+  const item = D[modeIdx], key = `${modeIdx}_${stRoot}_${degIdx}`;
+  const scalePcs = item.iv.map(x => (stRoot + x) % 12), degRootPc = (stRoot + item.iv[degIdx]) % 12;
+  const custom = stCustom[key], def = buildDegreeChord(item.iv, degIdx, stRoot);
+  const activeDots = custom ? custom.dots : def.dots, cTitle = custom ? custom.name : def.chordName;
+  const maxFret = 24;
+  let fb = `<div style="background:${isPinned?'#121926':'#101319'};border:${isPinned?'2px solid var(--g)':'1px solid #353c4f'};border-radius:10px;padding:8px;min-width:0">
+    <div style="text-align:center;margin-bottom:6px">
+      <div style="font-size:15px;font-weight:800;color:var(--g)">${ROMAN[degIdx]} (${getLbl(degRootPc)})</div>
+      <div style="font-size:14px;font-weight:700;color:var(--gn);margin-bottom:4px">${cTitle}</div>
+      <div style="display:flex;justify-content:center;gap:5px">
+        <button class="btn" style="padding:2px 7px;font-size:12px;border-color:var(--g);color:var(--g)" onclick="stPinned=${isPinned?'null':degIdx};openM(${modeIdx})">${isPinned?'▼':'★'}</button>
+        <button class="btn" style="padding:2px 7px;font-size:12px" onclick="saveDegreeArchive(${modeIdx},${degIdx})">💾</button>
+        ${custom ? `<button class="btn" style="padding:2px 7px;font-size:12px;border-color:var(--r);color:var(--r)" onclick="resetDegree(${modeIdx},${degIdx})">↺</button>` : ''}
+      </div>
+    </div>
+    <table style="border-collapse:collapse;width:100%;font-family:Menlo,monospace;table-layout:fixed">
+      <tr><th style="font-size:11px;color:var(--m);border:1px solid #2c3242;height:22px">F</th>`;
+  for (let s = 5; s >= 0; s--) fb += `<th style="font-size:11px;color:var(--m);border:1px solid #2c3242">${["E","A","D","G","B","e"][5-s]}</th>`;
+  fb += `</tr>`;
+  for (let f = 0; f <= maxFret; f++) {
+    fb += `<tr><th style="font-size:11px;color:var(--m);background:#0d0f13;border:1px solid #2c3242;height:${isPinned?23:17}px">${f}</th>`;
+    for (let s = 5; s >= 0; s--) {
+      const sNum = s + 1, pc = (OPEN[s] + f) % 12;
+      const onDot = activeDots.find(d => d.s === sNum && d.f === f), inScale = scalePcs.includes(pc);
+      if (onDot) {
+        const dTxt = lblMode === 0 ? NOTES[pc] : (lblMode === 1 ? DEG_LBL[(pc - degRootPc + 12) % 12] : SWARA[(pc - stRoot + 12) % 12]);
+        fb += `<td style="border:1px solid #2c3242;text-align:center;cursor:pointer;padding:0" onclick="toggleStudentDot(${modeIdx},${degIdx},${sNum},${f})"><span class="dot ${pc===degRootPc?'d-root':'d-char'}" style="width:22px;height:22px;font-size:11px">${dTxt}</span></td>`;
+      } else if (inScale) {
+        const hTxt = lblMode === 0 ? NOTES[pc] : (lblMode === 1 ? DEG_LBL[(pc - stRoot + 12) % 12] : SWARA[(pc - stRoot + 12) % 12]);
+        fb += `<td style="border:1px solid #2c3242;text-align:center;cursor:pointer;padding:0" onclick="toggleStudentDot(${modeIdx},${degIdx},${sNum},${f})"><span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,0.06);color:rgba(255,255,255,0.36);font-size:10px">${hTxt}</span></td>`;
+      } else {
+        fb += `<td style="border:1px solid #2c3242;cursor:pointer;padding:0" onclick="toggleStudentDot(${modeIdx},${degIdx},${sNum},${f})"></td>`;
+      }
+    }
+    fb += `</tr>`;
+  }
+  return fb + `</table></div>`;
+}
+function openM(idx) {
+  activeItem = idx; const item = D[idx];
+  document.getElementById("m-title").textContent = item.t;
+  document.getElementById("m-sub").textContent = item.f;
+  document.getElementById("st-root-lbl").textContent = NOTES[stRoot];
+  document.getElementById("st-root-bar").innerHTML = NOTES.map((n, i) =>
+    `<button class="btn ${i===stRoot?'active':''}" style="padding:5px 10px;font-size:13.5px" onclick="stRoot=${i};openM(${idx})">${n}</button>`
+  ).join("");
+  const degCount = Math.min(7, item.iv.length);
+  document.getElementById("pinned-wrap").innerHTML = (stPinned !== null && stPinned < degCount) ? renderOneFretboard(idx, stPinned, true) : "";
+  let allHtml = "";
+  for (let d = 0; d < degCount; d++) { if (d !== stPinned) allHtml += renderOneFretboard(idx, d, false); }
+  document.getElementById("seven-fb-wrap").innerHTML = allHtml;
+  const absScale = item.iv.map(x => (stRoot + x) % 12);
+  let hHtml = '';
+  [3, 8].forEach((startF, pIdx) => {
+    let rows = '';
+    for (let s = 0; s < 6; s++) {
+      let n4 = [];
+      for (let f = startF; f <= startF + 8 && n4.length < 4; f++) {
+        const pc = (OPEN[s] + f) % 12;
+        if (absScale.includes(pc)) n4.push(`${f} лад (${NOTES[pc]})`);
+      }
+      rows += `<div style="font-family:Menlo,monospace;font-size:18.5px;line-height:1.45;padding:5px 0;border-bottom:1px solid #2a3040"><b>${STR_NAMES[s]}:</b> ${n4.join(" — ")}</div>`;
+    }
+    hHtml += `<div style="background:#101319;border:1px solid #353c4f;border-radius:10px;padding:12px"><div style="color:var(--v);font-weight:800;font-size:19px;margin-bottom:8px">Позиция Холдсуорта №${pIdx+1} (${NOTES[stRoot]}, от ${startF} лада, 4NPS)</div>${rows}</div>`;
+  });
+  document.getElementById("hold-wrap").innerHTML = hHtml;
+  let tHtml = '';
+  (item.chords || []).forEach(ch => {
+    const W=170, H=165, L=28, T=22, dx=24, dy=26;
+    let svg = `<svg class="chord" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><text x="6" y="16" fill="#f0c065" font-size="12" font-family="Menlo">${ch.fr}fr</text>`;
+    for (let i=0; i<=5; i++) svg += `<line x1="${L}" y1="${T+i*dy}" x2="${L+5*dx}" y2="${T+i*dy}" stroke="#444c63" stroke-width="${i===0&&ch.fr===1?3:1}"/>`;
+    for (let s=0; s<6; s++) svg += `<line x1="${L+s*dx}" y1="${T}" x2="${L+s*dx}" y2="${T+5*dy}" stroke="#6c7693" stroke-width="1.4"/>`;
+    ch.dots.forEach(([strNum, fret, lbl]) => {
+      const x = L + (6 - strNum) * dx, relF = fret - ch.fr + 1;
+      if (relF >= 1 && relF <= 5) {
+        const y = T + (relF - 0.5) * dy, fill = lbl === "R" ? "#f0c065" : "#63e073";
+        svg += `<circle cx="${x}" cy="${y}" r="9.5" fill="${fill}"/><text x="${x}" y="${y+3.5}" text-anchor="middle" fill="#090b0e" font-size="10.5" font-weight="bold" font-family="Menlo">${lbl}</text>`;
+      }
+    });
+    tHtml += `<div class="tcard"><div class="ttitle">${ch.n}</div>${svg}</svg></div>`;
+  });
+  document.getElementById("ted-wrap").innerHTML = tHtml;
+  document.getElementById("modal").style.display = "block";
+}
+
+function _old_openM(idx){
+  activeItem=idx; const item=D[idx];
+  document.getElementById("m-title").textContent=item.t; document.getElementById("m-sub").textContent=item.f;
+  let fb='<table class="fb"><tr><th>Струна</th>'; for(let f=0;f<=22;f++) fb+=`<th>${f}</th>`; fb+='</tr>';
+  for(let s=0;s<6;s++){fb+=`<tr><th>${STR_NAMES[s]}</th>`;for(let f=0;f<=22;f++){const pc=(OPEN[s]+f)%12;if(item.iv.includes(pc)){const cls=pc===0?"d-root":(item.ch.includes(pc)?"d-char":"d-norm");fb+=`<td><span class="dot ${cls}">${getLbl(pc)}</span></td>`;}else fb+='<td></td>';}fb+='</tr>';}
+  document.getElementById("fb-wrap").innerHTML=fb+'</table>';
+  let pk='';for(let pc=0;pc<12;pc++){const isB=[1,3,6,8,10].includes(pc),cls=pc===0?"rt":(item.iv.includes(pc)?"on":"");pk+=`<div class="pk ${isB?'b':'w'} ${cls}">${getLbl(pc)}</div>`;}
+  document.getElementById("piano-wrap").innerHTML=pk;
+  let hHtml='';[3,8].forEach((startF,pIdx)=>{let rows='';for(let s=0;s<6;s++){let n4=[];for(let f=startF;f<=startF+7&&n4.length<4;f++){const pc=(OPEN[s]+f)%12;if(item.iv.includes(pc))n4.push(`${f} лад (${getLbl(pc)})`);}rows+=`<div style="font-family:Menlo,monospace;font-size:18.5px;line-height:1.45;padding:5px 0;border-bottom:1px solid #2a3040"><b>${STR_NAMES[s]}:</b> ${n4.join(" — ")}</div>`;}hHtml+=`<div style="background:#101319;border:1px solid #353c4f;border-radius:10px;padding:12px"><div style="color:var(--v);font-weight:800;font-size:19px;margin-bottom:8px">Позиция Холдсуорта №${pIdx+1} (от ${startF} лада, 4NPS)</div>${rows}</div>`;});
+  document.getElementById("hold-wrap").innerHTML=hHtml;
+  let tHtml='';(item.chords||[]).forEach(ch=>{const W=170,H=165,L=28,T=22,dx=24,dy=26;let svg=`<svg class="chord" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><text x="6" y="16" fill="#f0c065" font-size="12" font-family="Menlo">${ch.fr}fr</text>`;
+    for(let i=0;i<=5;i++)svg+=`<line x1="${L}" y1="${T+i*dy}" x2="${L+5*dx}" y2="${T+i*dy}" stroke="#444c63" stroke-width="${i===0&&ch.fr===1?3:1}"/>`;
+    for(let s=0;s<6;s++)svg+=`<line x1="${L+s*dx}" y1="${T}" x2="${L+s*dx}" y2="${T+5*dy}" stroke="#6c7693" stroke-width="1.4"/>`;
+    ch.dots.forEach(([strNum,fret,lbl])=>{const x=L+(6-strNum)*dx,relF=fret-ch.fr+1;if(relF>=1&&relF<=5){const y=T+(relF-0.5)*dy,fill=lbl==="R"?"#f0c065":"#63e073";svg+=`<circle cx="${x}" cy="${y}" r="9.5" fill="${fill}"/><text x="${x}" y="${y+3.5}" text-anchor="middle" fill="#090b0e" font-size="10.5" font-weight="bold" font-family="Menlo">${lbl}</text>`;}});
+    tHtml+=`<div class="tcard"><div class="ttitle">${ch.n}</div>${svg}</svg></div>`;});
+  document.getElementById("ted-wrap").innerHTML=tHtml;
+  document.getElementById("modal").style.display="block";
+}
+function closeM(){document.getElementById("modal").style.display="none";activeItem=null;}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeM();});
+draw();
+
+let holdStartFret = 7;
+const SHARP_NOTES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const SHARP_ROOTS = new Set([2, 4, 6, 7, 9, 11]); // D, E, F#, G, A, B
+
+function renderHoldPage() {
+  const nArr = SHARP_ROOTS.has(masterRoot) ? SHARP_NOTES : NOTES;
+  const rName = nArr[masterRoot];
+  let rootBtns = NOTES.map((n, i) => `<button class="btn ${i===masterRoot?'active':''}" style="padding:6px 10px" onclick="masterRoot=${i};renderHoldPage()">${SHARP_ROOTS.has(i)?SHARP_NOTES[i]:n}</button>`).join("");
+  let posBtns = [3, 7, 12].map(f => `<button class="btn ${f===holdStartFret?'active':''}" style="padding:6px 11px" onclick="holdStartFret=${f};renderHoldPage()">от ${f} лада</button>`).join("");
+  const holdScales = [
+    { name: "Лидийский (Lydian #4)", iv:[0,2,4,6,7,9,11], desc: "Главный светлый остров Холдсуорта: аккорды maj13#11 без avoid-нот." },
+    { name: "Мелодический минор (Melodic Minor)", iv:[0,2,3,5,7,9,11], desc: "Основа легато-линий: Cm(maj9), Lydian Augmented, Altered." },
+    { name: "Лидийский увеличенный (Lydian Aug)", iv:[0,2,4,6,8,9,11], desc: "3-й лад мелодического минора: космическое созвучие maj7#5#11." },
+    { name: "Симметричный уменьшённый (Half-Whole)", iv:[0,1,3,4,6,7,9,10], desc: "8 нот: свободный перенос аппликатуры каждые 3 лада по грифу." },
+    { name: "Лад Мессиана №3 (Messiaen Mode 3)", iv:[0,2,3,4,6,7,8,10,11], desc: "9 нот, симметрия по большим терциям — секретный источник гармонии Холдсуорта." },
+    { name: "Целотонный (Whole-Tone)", iv:[0,2,4,6,8,10], desc: "6 нот: полное отсутствие тяготения, парящие фразы." }
+  ];
+  let html = `<div class="sec"><h3 style="color:var(--v)">Лаборатория Аллана Холдсуорта (Острова «4 ноты на струну» — 4NPS) — Тоника: <span style="color:var(--g)">${rName}</span></h3>
+  <div style="margin-bottom:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="color:var(--m);margin-right:6px">Тоника:</span>${rootBtns}</div>
+  <div style="margin-bottom:14px;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="color:var(--m);margin-right:6px">Позиция на грифе (растяжка 1–2–3–4 пальцев):</span>${posBtns}</div>
+  <div class="hold-grid">`;
+  holdScales.forEach(sc => {
+    const absNotes = sc.iv.map(x => (masterRoot + x) % 12);
+    let rows = "";
+    for (let sIdx = 0; sIdx < 6; sIdx++) {
+      let n4 = [];
+      for (let f = holdStartFret; f <= holdStartFret + 9 && n4.length < 4; f++) {
+        const pc = (OPEN[sIdx] + f) % 12;
+        if (absNotes.includes(pc)) n4.push(`${f} (${nArr[pc]})`);
+      }
+      rows += `<div style="font-family:Menlo,monospace;font-size:15.5px;padding:4px 0;border-bottom:1px solid #2a3040"><b>${STR_NAMES[sIdx]}:</b> ${n4.join(" — ")}</div>`;
+    }
+    html += `<div style="background:#101319;border:1px solid #353c4f;border-radius:12px;padding:14px">
+      <div style="color:var(--v);font-weight:800;font-size:17px;margin-bottom:4px">${rName} ${sc.name}</div>
+      <div style="color:var(--m);font-size:13.5px;margin-bottom:8px">${sc.desc}</div>${rows}</div>`;
+  });
+  html += `</div></div>`;
+  document.getElementById("hold-page").innerHTML = html;
+}
+</script></body></html>

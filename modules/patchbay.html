@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Интерактивный Патчбэй Мини-Рэка (Полный парк + Свои табы)</title>
+<style>
+  body { font-family: -apple-system, sans-serif; background: #0b0f19; color: #e2e8f0; margin: 0; padding: 14px; }
+  h1 { text-align: center; color: #38bdf8; font-size: 19px; margin: 0 0 10px 0; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 8px; }
+  .btn { background: #1e293b; border: 1px solid #334155; color: #e2e8f0; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; }
+  .btn:hover { background: #334155; }
+  .btn.primary { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .btn.emerald { background: #059669; border-color: #34d399; color: #fff; }
+  .btn.danger { background: #991b1b; border-color: #f87171; color: #fff; }
+  .btn.amber { background: #b45309; border-color: #fbbf24; color: #fff; }
+  .btn.user-tab { background: #4c1d95; border-color: #c084fc; color: #fff; }
+  .hint { text-align: center; background: #1e293b; border: 1px solid #334155; padding: 5px 10px; border-radius: 8px; max-width: 100%; margin: 0 auto 10px auto; font-size: 13px; color: #94a3b8; }
+  .wrap { display: flex; justify-content: center; overflow-x: auto; }
+  canvas { width: 100%; height: auto; max-width: 100%; display: block; background: #111827; border: 2px solid #334155; border-radius: 12px; cursor: crosshair; }
+  .bom { max-width: 100%; margin: 10px auto 0 auto; background: #020617; border: 1px solid #1e293b; border-radius: 10px; padding: 12px; font-family: monospace; font-size: 12px; color: #34d399; line-height: 1.5; }
+</style>
+</head>
+<body>
+<h1>🎛️ Полный интерактивный конструктор мини-рэка (Все приборы + Сохранение в табы)</h1>
+<div class="toolbar">
+  <button class="btn primary" onclick="loadPreset('base')">⚡ База: Höfner → 4 МΩ → Bibarrel</button>
+  <button class="btn amber" onclick="loadPreset('sony2')">🔥 Sony Вар.2: 3×TAPE → Dual + D.Loop</button>
+  <button class="btn" onclick="loadPreset('sony3v')">🔄 Sony Вар.3В: Белая + Красная A</button>
+  <button class="btn emerald" onclick="saveCurrentTab()">💾 Сохранить изменения</button>
+  <button class="btn emerald" onclick="saveAsTab()">➕ Сохранить как новый таб</button>
+  <button class="btn" onclick="exportTabs()">💾 Скачать табы (.json)</button>
+  <button class="btn" onclick="document.getElementById('impFile').click()">📂 Загрузить (.json)</button>
+  <button id="layoutBtn" class="btn primary" onclick="cycleLayout()">📐 Вид: Авто (Портрет/Ландшафт)</button><input id="impFile" type="file" accept=".json" style="display:none" onchange="importTabs(event)">
+  <button class="btn" onclick="undoWire()">↩️ Убрать провод</button>
+  <button class="btn danger" onclick="clearWires()">🗑️ Очистить</button>
+</div>
+<div class="toolbar">
+  <button id="tog_AUDIO" class="btn primary" onclick="toggleLayer('AUDIO')">🎸 Аудио: ВКЛ</button>
+  <button id="tog_MIDI" class="btn user-tab" onclick="toggleLayer('MIDI')">🎛️ MIDI: ВКЛ</button>
+  <button id="tog_DC" class="btn amber" onclick="toggleLayer('DC')">🔋 Слаботочка DC: ВКЛ</button>
+  <button id="tog_AC" class="btn danger" onclick="toggleLayer('AC')">⚡ Сеть 220 В: ВКЛ</button>
+</div>
+<div class="toolbar" id="customTabsBar"></div>
+<div class="hint" id="statusBar">💡 <b>Клик по гнезду 1 ➔ Клик по гнезду 2</b> соединяет их проводом. Нажмите <b>«➕ Сохранить как новый таб»</b> сверху!</div>
+<div class="wrap"><canvas id="rack" width="1200" height="1565"></canvas></div>
+<div class="bom" id="bomList"></div>
+<script>
+const UNITS=[
+{id:'GTR',name:'Höfner Club 50',sub:'Гитара (TS)',x:20,y:15,w:170,h:90,color:'#14532d',border:'#4ade80',jacks:[{id:'GTR_OUT',label:'OUT',type:'TS',rx:145,ry:55}]},
+{id:'BUF',name:'Буфер SWA 4 МΩ',sub:'18–24 В',x:210,y:15,w:210,h:90,color:'#1e293b',border:'#38bdf8',jacks:[{id:'BUF_IN',label:'IN',type:'TS',rx:55,ry:55},{id:'BUF_OUT',label:'OUT',type:'TS',rx:115,ry:55},{id:'BUF_PWR',label:'PWR',type:'DC',rx:175,ry:55}]},
+{id:'J1',name:'SWA J1 (1-ch DI)',sub:'Питание +48V от V9',x:430,y:15,w:145,h:90,color:'#18181b',border:'#94a3b8',jacks:[{id:'J1_IN',label:'IN',type:'TS',rx:30,ry:55},{id:'J1_THRU',label:'THRU',type:'TS',rx:72,ry:55},{id:'J1_OUT',label:'XLR',type:'XLR',rx:115,ry:55}]},
+{id:'V9',name:'SWA Vacuum V9',sub:'Лампа +48V (Щуп. 4)',x:585,y:15,w:140,h:90,color:'#7f1d1d',border:'#f87171',jacks:[{id:'V9_IN',label:'XLR IN',type:'XLR',rx:32,ry:55},{id:'V9_OUT',label:'OUT',type:'TRS',rx:78,ry:55},{id:'V9_PWR',label:'PWR',type:'DC',rx:118,ry:55}]},
+{id:'RME',name:'RME Babyface Pro (4 IN + 4 OUT)',sub:'96 кГц АЦП / ЦАП (AN 1-2 XLR + Phones 3/4 TRS)',x:410,y:15,w:435,h:105,color:'#0c4a6e',border:'#38bdf8',jacks:[{id:'RME_1',label:'AN 1',type:'XLR',rx:38,ry:65},{id:'RME_2',label:'AN 2',type:'XLR',rx:98,ry:65},{id:'RME_3',label:'In 3',type:'TS',rx:158,ry:65},{id:'RME_4',label:'In 4',type:'TS',rx:218,ry:65},{id:'RME_OUT12',label:'Main 1/2',type:'XLR',rx:292,ry:65},{id:'RME_PH63',label:'Ph 3/4 (6.3/3.5)',type:'TRS',rx:380,ry:65}]},
+{id:'OCD',name:'Fulltone OCD',sub:'Грелка (Replika)',x:20,y:130,w:190,h:105,color:'#27272a',border:'#a1a1aa',jacks:[{id:'OCD_IN',label:'IN',type:'TS',rx:145,ry:64},{id:'OCD_OUT',label:'OUT',type:'TS',rx:42,ry:64},{id:'OCD_PWR',label:'PWR',type:'DC',rx:95,ry:64}]},
+{id:'SLO',name:'SLO-TWIN (3×12AX7)',sub:'12V 2A (Канал A)',x:230,y:130,w:315,h:105,color:'#334155',border:'#60a5fa',jacks:[{id:'SLO_IN',label:'-IN-',type:'TS',rx:270,ry:64},{id:'SLO_OUT',label:'OUT',type:'TS',rx:45,ry:64},{id:'SLO_PWR',label:'PWR',type:'DC',rx:155,ry:64}]},
+{id:'BASS',name:'Fender 59 Bassman',sub:'6Н2П 9V (Канал B)',x:565,y:130,w:295,h:105,color:'#78350f',border:'#fbbf24',jacks:[{id:'BASS_IN',label:'IN',type:'TS',rx:250,ry:64},{id:'BASS_OUT',label:'OUT',type:'TS',rx:45,ry:64},{id:'BASS_PWR',label:'PWR',type:'DC',rx:148,ry:64}]},
+{id:'JCM',name:'Marshall JCM-900',sub:'6Н2П 9V (Канал C)',x:880,y:130,w:300,h:105,color:'#450a0a',border:'#fb7185',jacks:[{id:'JCM_IN',label:'IN',type:'TS',rx:255,ry:64},{id:'JCM_OUT',label:'OUT',type:'TS',rx:45,ry:64},{id:'JCM_PWR',label:'PWR',type:'DC',rx:150,ry:64}]},
+{id:'TU3',name:'BOSS TU-3w',sub:'Тюнер',x:20,y:260,w:150,h:110,color:'#1e3a8a',border:'#60a5fa',jacks:[{id:'TU_IN',label:'IN',type:'TS',rx:115,ry:68},{id:'TU_OUT',label:'BYP',type:'TS',rx:32,ry:68},{id:'TU_PWR',label:'PWR',type:'DC',rx:74,ry:68}]},
+{id:'L_13',name:'Lehle 1at3 / 3at1 #1',sub:'Синий #1 + MIDI',x:185,y:260,w:240,h:110,color:'#1d4ed8',border:'#93c5fd',jacks:[{id:'L13_1',label:'1',type:'TRS',rx:26,ry:68},{id:'L13_2',label:'2',type:'TRS',rx:62,ry:68},{id:'L13_3',label:'3',type:'TRS',rx:98,ry:68},{id:'L13_4',label:'4',type:'TRS',rx:134,ry:68},{id:'L13_M',label:'A/B',type:'TRS',rx:170,ry:68},{id:'L13_MIDI',label:'MIDI',type:'TRS',rx:182,ry:68},{id:'L13_PWR',label:'PWR',type:'DC',rx:216,ry:68}]},
+{id:'L_PS',name:'Lehle P-Split',sub:'Оранжевый ISO',x:435,y:260,w:190,h:110,color:'#9a3412',border:'#fdba74',jacks:[{id:'PS_IN',label:'IN',type:'TRS',rx:38,ry:68},{id:'PS_DIR',label:'DIR',type:'TS',rx:95,ry:68},{id:'PS_ISO',label:'ISO',type:'XLR',rx:152,ry:68}]},
+{id:'L_DL',name:'Lehle D.Loop #1',sub:'Жёлтый #1 + MIDI',x:640,y:260,w:280,h:110,color:'#854d0e',border:'#fde047',jacks:[{id:'DL_IN',label:'IN',type:'TRS',rx:24,ry:68},{id:'DL_SA',label:'S-A',type:'TS',rx:60,ry:68},{id:'DL_RA',label:'R-A',type:'TS',rx:96,ry:68},{id:'DL_SB',label:'S-B',type:'TS',rx:132,ry:68},{id:'DL_RB',label:'R-B',type:'TS',rx:168,ry:68},{id:'DL_OUT',label:'OUT',type:'TRS',rx:206,ry:68},{id:'DL_MIDI',label:'MIDI',type:'TRS',rx:218,ry:68},{id:'DL_PWR',label:'PWR',type:'DC',rx:256,ry:68}]},
+{id:'L_DU',name:'Lehle Dual #1',sub:'Фиол. #1 + MIDI',x:930,y:260,w:250,h:110,color:'#581c87',border:'#d8b4fe',jacks:[{id:'DU_A',label:'IN A',type:'TRS',rx:30,ry:68},{id:'DU_B',label:'IN B',type:'TRS',rx:80,ry:68},{id:'DU_OA',label:'OUT A',type:'TRS',rx:130,ry:68},{id:'DU_OB',label:'OUT B',type:'TRS',rx:178,ry:68},{id:'DU_MIDI',label:'MIDI',type:'TRS',rx:192,ry:68},{id:'DU_PWR',label:'PWR',type:'DC',rx:232,ry:68}]},
+{id:'L_13_2',name:'Lehle 3at1 #2',sub:'Синий #2 + MIDI',x:20,y:395,w:360,h:110,color:'#1e40af',border:'#60a5fa',jacks:[{id:'L13B_1',label:'1',type:'TRS',rx:35,ry:68},{id:'L13B_2',label:'2',type:'TRS',rx:90,ry:68},{id:'L13B_3',label:'3',type:'TRS',rx:145,ry:68},{id:'L13B_4',label:'4',type:'TRS',rx:200,ry:68},{id:'L13B_M',label:'A/B',type:'TRS',rx:255,ry:68},{id:'L13B_MIDI',label:'MIDI',type:'TRS',rx:285,ry:68},{id:'L13B_PWR',label:'PWR',type:'DC',rx:332,ry:68}]},
+{id:'L_DL_2',name:'Lehle D.Loop #2',sub:'Жёлтый #2 + MIDI',x:400,y:395,w:420,h:110,color:'#713f12',border:'#facc15',jacks:[{id:'DLB_IN',label:'IN',type:'TRS',rx:35,ry:68},{id:'DLB_SA',label:'S-A',type:'TS',rx:90,ry:68},{id:'DLB_RA',label:'R-A',type:'TS',rx:145,ry:68},{id:'DLB_SB',label:'S-B',type:'TS',rx:200,ry:68},{id:'DLB_RB',label:'R-B',type:'TS',rx:255,ry:68},{id:'DLB_OUT',label:'OUT',type:'TRS',rx:312,ry:68},{id:'DLB_MIDI',label:'MIDI',type:'TRS',rx:345,ry:68},{id:'DLB_PWR',label:'PWR',type:'DC',rx:395,ry:68}]},
+{id:'L_DU_2',name:'Lehle Dual #2',sub:'Фиол. #2 + MIDI',x:840,y:395,w:340,h:110,color:'#4c1d95',border:'#c084fc',jacks:[{id:'DUB_A',label:'IN A',type:'TRS',rx:40,ry:68},{id:'DUB_B',label:'IN B',type:'TRS',rx:105,ry:68},{id:'DUB_OA',label:'OUT A',type:'TRS',rx:170,ry:68},{id:'DUB_OB',label:'OUT B',type:'TRS',rx:235,ry:68},{id:'DUB_MIDI',label:'MIDI',type:'TRS',rx:265,ry:68},{id:'DUB_PWR',label:'PWR',type:'DC',rx:315,ry:68}]},
+{id:'J2',name:'SWA J2 (2-ch DI)',sub:'Щуп. 1 и 2 (+48V)',x:20,y:535,w:240,h:220,color:'#18181b',border:'#94a3b8',jacks:[{id:'J2_IN1',label:'IN 1',type:'TS',rx:55,ry:95},{id:'J2_IN2',label:'IN 2',type:'TS',rx:165,ry:95},{id:'J2_O1',label:'XLR 1',type:'XLR',rx:55,ry:175},{id:'J2_O2',label:'XLR 2',type:'XLR',rx:165,ry:175}]},
+{id:'BIBA',name:'SWA Bibarrel',sub:'Режим (клик справа):',x:280,y:535,w:280,h:220,color:'#4c1d95',border:'#c084fc',jacks:[{id:'BB_INL',label:'IN L',type:'TRS',rx:55,ry:95},{id:'BB_INR',label:'IN R',type:'TRS',rx:135,ry:95},{id:'BB_OL',label:'OUT L',type:'XLR',rx:55,ry:175},{id:'BB_OR',label:'OUT R',type:'XLR',rx:135,ry:175},{id:'BB_35',label:'3.5mm',type:'TRS',rx:225,ry:135}]},
+{id:'SONY',name:'Sony SB-900 (Белый L + Красный R)',sub:'12 RCA + 4 IN фронт',x:580,y:535,w:600,h:220,color:'#334155',border:'#e2e8f0',jacks:[
+{id:'S_1L',label:'1L',type:'RCA',rx:45,ry:90},{id:'S_2L',label:'2L',type:'RCA',rx:108,ry:90},{id:'S_3L',label:'3L',type:'RCA',rx:171,ry:90},{id:'S_AI_L',label:'AI-L',type:'RCA',rx:238,ry:90},{id:'S_AO_L',label:'AO-L',type:'RCA',rx:302,ry:90},{id:'S_BO_L',label:'BO-L',type:'RCA',rx:366,ry:90},{id:'S_CO_L',label:'CO-L',type:'RCA',rx:430,ry:90},{id:'S_LO_L',label:'OUT-L',type:'RCA',rx:510,ry:90},
+{id:'S_1R',label:'1R',type:'RCA',rx:45,ry:170},{id:'S_2R',label:'2R',type:'RCA',rx:108,ry:170},{id:'S_3R',label:'3R',type:'RCA',rx:171,ry:170},{id:'S_AI_R',label:'AI-R',type:'RCA',rx:238,ry:170},{id:'S_AO_R',label:'AO-R',type:'RCA',rx:302,ry:170},{id:'S_BO_R',label:'BO-R',type:'RCA',rx:366,ry:170},{id:'S_CO_R',label:'CO-R',type:'RCA',rx:430,ry:170},{id:'S_LO_R',label:'OUT-R',type:'RCA',rx:510,ry:170}]},
+{id:'EMU',name:'E-MU Xmidi 2x2',sub:'USB ↔ 2×MIDI IN/OUT',x:20,y:780,w:420,h:110,color:'#1e293b',border:'#38bdf8',jacks:[{id:'EMU_OA',label:'OUT A',type:'DIN',rx:60,ry:68},{id:'EMU_IA',label:'IN A',type:'DIN',rx:140,ry:68},{id:'EMU_OB',label:'OUT B',type:'DIN',rx:230,ry:68},{id:'EMU_IB',label:'IN B',type:'DIN',rx:310,ry:68}]},
+{id:'LMIDI',name:'Lehle MIDI Junction',sub:'Двунаправленный: DIN I/O ↔ 4×TRS',x:460,y:780,w:420,h:110,color:'#334155',border:'#94a3b8',jacks:[{id:'LM_DIN',label:'DIN I/O',type:'DIN',rx:55,ry:68},{id:'LM_T1',label:'TRS 1',type:'TRS',rx:145,ry:68},{id:'LM_T2',label:'TRS 2',type:'TRS',rx:220,ry:68},{id:'LM_T3',label:'TRS 3',type:'TRS',rx:295,ry:68},{id:'LM_T4',label:'TRS 4',type:'TRS',rx:370,ry:68}]},
+{id:'GI10',name:'Roland GI-10',sub:'GK-2A + MIDI IN / OUT',x:900,y:780,w:280,h:110,color:'#1e1b4b',border:'#818cf8',jacks:[{id:'GI_GK',label:'GK IN',type:'DIN',rx:55,ry:68},{id:'GI_MIC',label:'MIDI IN',type:'DIN',rx:135,ry:68},{id:'GI_OUT',label:'MIDI OUT',type:'DIN',rx:190,ry:68},{id:'GI_PWR',label:'PWR',type:'DC',rx:250,ry:68}]},
+{id:'XB25',name:'E-MU Xboard 25',sub:'Компакт (25 кл. + 16 крут.)',x:20,y:910,w:275,h:105,color:'#1e293b',border:'#38bdf8',jacks:[{id:'XB25_M',label:'MIDI OUT',type:'DIN',rx:80,ry:65},{id:'XB25_U',label:'USB',type:'USB',rx:195,ry:65}]},
+{id:'XB49A',name:'E-MU Xboard 49 #1',sub:'Основная (49 кл. + Aftertouch)',x:315,y:910,w:275,h:105,color:'#1e293b',border:'#4ade80',jacks:[{id:'XB49A_M',label:'MIDI OUT',type:'DIN',rx:80,ry:65},{id:'XB49A_U',label:'USB',type:'USB',rx:195,ry:65}]},
+{id:'XB49B',name:'E-MU Xboard 49 #2',sub:'Вторая (49 кл. + Контроллеры)',x:610,y:910,w:275,h:105,color:'#1e293b',border:'#fbbf24',jacks:[{id:'XB49B_M',label:'MIDI OUT',type:'DIN',rx:80,ry:65},{id:'XB49B_U',label:'USB',type:'USB',rx:195,ry:65}]},
+{id:'XB61',name:'E-MU Xboard 61',sub:'Полная (61 кл. + Педаль)',x:905,y:910,w:275,h:105,color:'#1e293b',border:'#c084fc',jacks:[{id:'XB61_M',label:'MIDI OUT',type:'DIN',rx:80,ry:65},{id:'XB61_U',label:'USB',type:'USB',rx:195,ry:65}]},
+{id:'SP1',name:'Korg SP-250 #1 (Рояль 88 кл.)',sub:'Молоточковая механика RH3 + Аудио/MIDI',x:20,y:1035,w:570,h:105,color:'#1f2937',border:'#f59e0b',jacks:[{id:'SP1_OL',label:'OUT L/M',type:'TS',rx:85,ry:65},{id:'SP1_OR',label:'OUT R',type:'TS',rx:215,ry:65},{id:'SP1_MI',label:'MIDI IN',type:'DIN',rx:355,ry:65},{id:'SP1_MO',label:'MIDI OUT',type:'DIN',rx:445,ry:65},{id:'SP1_AC',label:'220V',type:'AC',rx:525,ry:65}]},
+{id:'SP2',name:'Korg SP-250 #2 (Рояль 88 кл.)',sub:'Второй 88-кл. рояль + Аудио/MIDI',x:610,y:1035,w:570,h:105,color:'#1f2937',border:'#fbbf24',jacks:[{id:'SP2_OL',label:'OUT L/M',type:'TS',rx:85,ry:65},{id:'SP2_OR',label:'OUT R',type:'TS',rx:215,ry:65},{id:'SP2_MI',label:'MIDI IN',type:'DIN',rx:355,ry:65},{id:'SP2_MO',label:'MIDI OUT',type:'DIN',rx:445,ry:65},{id:'SP2_AC',label:'220V',type:'AC',rx:525,ry:65}]},
+{id:'ADAM1',name:'Adam A5X — Пара 1 (Осн. L+R)',sub:'Ближнее поле (XLR)',x:20,y:1155,w:330,h:105,color:'#111827',border:'#38bdf8',jacks:[{id:'A1_L',label:'Mon 1 L',type:'XLR',rx:55,ry:65},{id:'A1_ACL',label:'220V L',type:'AC',rx:135,ry:65},{id:'A1_R',label:'Mon 1 R',type:'XLR',rx:225,ry:65},{id:'A1_ACR',label:'220V R',type:'AC',rx:315,ry:65}]},
+{id:'ADAM2',name:'Adam A5X — Пара 2 (Тыл L+R)',sub:'Вторая пара (TRS / RCA)',x:370,y:1155,w:330,h:105,color:'#111827',border:'#60a5fa',jacks:[{id:'A2_L',label:'Mon 2 L',type:'TRS',rx:55,ry:65},{id:'A2_ACL',label:'220V L',type:'AC',rx:135,ry:65},{id:'A2_R',label:'Mon 2 R',type:'TRS',rx:225,ry:65},{id:'A2_ACR',label:'220V R',type:'AC',rx:315,ry:65}]},
+{id:'BD770',name:'Beyerdynamic DT 770 (250 Ω)',sub:'Закрытый контроль (6.3 мм)',x:720,y:1155,w:220,h:105,color:'#1e1b4b',border:'#a78bfa',jacks:[{id:'HP_770',label:'TRS 6.3',type:'TRS',rx:110,ry:65}]},
+{id:'BD1770',name:'Beyerdynamic DT 1770 PRO',sub:'Референс Tesla 250 Ω',x:960,y:1155,w:220,h:105,color:'#311042',border:'#e879f9',jacks:[{id:'HP_1770',label:'TRS / XLR',type:'TRS',rx:110,ry:65}]},
+{id:'CDC7',name:'CIOKS DC7 (7 изол. выходов + 24V Link)',sub:'9/12/15/18V по 660 мА',x:20,y:1280,w:440,h:145,color:'#1e293b',border:'#f97316',jacks:[{id:'C7_1',label:'1',type:'DC',rx:32,ry:108},{id:'C7_2',label:'2',type:'DC',rx:80,ry:108},{id:'C7_3',label:'3',type:'DC',rx:128,ry:108},{id:'C7_4',label:'4',type:'DC',rx:176,ry:108},{id:'C7_5',label:'5',type:'DC',rx:224,ry:108},{id:'C7_6',label:'6',type:'DC',rx:272,ry:108},{id:'C7_7',label:'7',type:'DC',rx:320,ry:108},{id:'C7_24',label:'24V',type:'DC',rx:368,ry:108},{id:'C7_AC',label:'220V',type:'AC',rx:414,ry:108}]},
+{id:'C8',name:'CIOKS 8 (8 изол. выходов)',sub:'Питается от 24V Link DC7',x:475,y:1280,w:420,h:145,color:'#1e293b',border:'#fb923c',jacks:[{id:'C8_IN',label:'24IN',type:'DC',rx:35,ry:108},{id:'C8_1',label:'1',type:'DC',rx:85,ry:108},{id:'C8_2',label:'2',type:'DC',rx:128,ry:108},{id:'C8_3',label:'3',type:'DC',rx:171,ry:108},{id:'C8_4',label:'4',type:'DC',rx:214,ry:108},{id:'C8_5',label:'5',type:'DC',rx:257,ry:108},{id:'C8_6',label:'6',type:'DC',rx:300,ry:108},{id:'C8_7',label:'7',type:'DC',rx:343,ry:108},{id:'C8_8',label:'8',type:'DC',rx:386,ry:108}]},
+{id:'MWALL',name:'Mean Well ×3 (Пластик Class II)',sub:'12V (SLO) + 9V (Bass) + 9V (JCM)',x:910,y:1280,w:270,h:145,color:'#3f1d1d',border:'#ef4444',jacks:[{id:'MW_12',label:'12V',type:'DC',rx:55,ry:108},{id:'MW_9A',label:'9V #1',type:'DC',rx:135,ry:108},{id:'MW_9B',label:'9V #2',type:'DC',rx:180,ry:108},{id:'MW_AC',label:'220V',type:'AC',rx:238,ry:108}]},
+{id:'SWAPSU',name:'БП от Пети: SWA Power Supply (9.0V / 1.25A)',sub:'11.2W | Центр: МИНУС (-) | SELV',x:20,y:1440,w:440,h:105,color:'#1e293b',border:'#38bdf8',jacks:[{id:'SWA_9V',label:'9V 1.25A',type:'DC',rx:150,ry:65},{id:'SWA_AC',label:'220V',type:'AC',rx:310,ry:65}]},
+{id:'AC220',name:'Сеть 220 В: Гальваника → ИБП (Чистый синус) → Колодка',sub:'Разделит. трансф. 1000ВА + ИБП 1200ВА (10 розеток AC)',x:475,y:1440,w:705,h:105,color:'#450a0a',border:'#ef4444',jacks:[{id:'AC_1',label:'AC 1',type:'AC',rx:45,ry:65},{id:'AC_2',label:'AC 2',type:'AC',rx:113,ry:65},{id:'AC_3',label:'AC 3',type:'AC',rx:181,ry:65},{id:'AC_4',label:'AC 4',type:'AC',rx:249,ry:65},{id:'AC_5',label:'AC 5',type:'AC',rx:317,ry:65},{id:'AC_6',label:'AC 6',type:'AC',rx:385,ry:65},{id:'AC_7',label:'AC 7',type:'AC',rx:453,ry:65},{id:'AC_8',label:'AC 8',type:'AC',rx:521,ry:65},{id:'AC_9',label:'AC 9',type:'AC',rx:589,ry:65},{id:'AC_10',label:'AC 10',type:'AC',rx:657,ry:65}]}
+];
+const COLORS=['#38bdf8','#4ade80','#fbbf24','#fb7185','#c084fc','#f97316','#2dd4bf','#a3e635'];
+
+let cioksVolt = JSON.parse(localStorage.getItem('cioks_volt_v1') || '{"C7_1":12,"C7_2":12,"C7_3":9,"C7_4":9,"C7_5":9,"C7_6":9,"C7_7":9,"C8_1":9,"C8_2":9,"C8_3":9,"C8_4":9,"C8_5":9,"C8_6":9,"C8_7":9,"C8_8":9}');
+function drawCioksSwitches(ctx){
+  const vols = [18, 15, 12, 9];
+  for(const u of UNITS){
+    if(u.id!=='CDC7' && u.id!=='C8') continue;
+    for(const j of u.jacks){
+      if(!cioksVolt[j.id]) continue;
+      const up = getUnitPos(u); const gx = up.x + j.rx, gy = up.y + j.ry - 56;
+      vols.forEach((v, idx) => {
+        const yv = gy + idx * 11;
+        const active = cioksVolt[j.id] === v;
+        ctx.fillStyle = active ? '#f97316' : '#1e293b';
+        ctx.fillRect(gx - 12, yv, 24, 10);
+        ctx.fillStyle = active ? '#fff' : '#94a3b8';
+        ctx.font = 'bold 8px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(v+'V', gx, yv + 8);
+      });
+    }
+  }
+  ctx.textAlign = 'left';
+}
+
+
+let layers = { AUDIO:true, MIDI:true, DC:true, AC:true };
+function getWireLayer(p1, p2){
+  const t1 = p1.jack.type, t2 = p2.jack.type;
+  if(t1==='AC' || t2==='AC') return 'AC';
+  if(t1==='DC' || t2==='DC') return 'DC';
+  if(t1==='DIN' || t2==='DIN' || p1.jack.label==='MIDI' || p2.jack.label==='MIDI' || p1.unit.id==='LMIDI' || p2.unit.id==='LMIDI') return 'MIDI';
+  return 'AUDIO';
+}
+function toggleLayer(k){
+  layers[k] = !layers[k];
+  const names = {AUDIO:'🎸 Аудио', MIDI:'🎛️ MIDI', DC:'🔋 Слаботочка DC', AC:'⚡ Сеть 220 В'};
+  const btn = document.getElementById('tog_'+k);
+  btn.textContent = names[k] + (layers[k] ? ': ВКЛ' : ': СКРЫТО');
+  btn.style.opacity = layers[k] ? '1' : '0.45';
+  draw();
+}
+
+
+let bibaMode = localStorage.getItem('biba_mode_v1') || 'COMBINE';
+function drawBibaSwitch(ctx){
+  const u = UNITS.find(x => x.id === 'BIBA');
+  if(!u) return;
+  const up = getUnitPos(u);
+  const bx = up.x + 185, by = up.y + 42, bw = 82, bh = 26;
+  ctx.fillStyle = bibaMode === 'COMBINE' ? '#7c3aed' : '#d97706';
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, bh, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(bibaMode, bx + bw/2, by + 16);
+  ctx.textAlign = 'left';
+}
+
+let wires=[],selectedJack=null,hoveredWire=-1,pinnedWires=new Set(),customTabs=JSON.parse(localStorage.getItem('minirack_tabs_v1')||'[]'),activeTabIdx=parseInt(localStorage.getItem('minirack_active_tab_v1')||'-1',10);
+function renderCustomTabs(){const bar=document.getElementById('customTabsBar');bar.innerHTML='';customTabs.forEach((t,idx)=>{const w=document.createElement('span');w.style.display='inline-flex';w.style.gap='2px';const b=document.createElement('button');b.className='btn user-tab';if(idx===activeTabIdx)b.style.outline='2px solid #4ade80';b.textContent='⭐ '+t.name;b.onclick=()=>{activeTabIdx=idx;localStorage.setItem('minirack_active_tab_v1',String(activeTabIdx));wires=JSON.parse(JSON.stringify(t.wires));if(t.cioksVolt){cioksVolt=JSON.parse(JSON.stringify(t.cioksVolt));localStorage.setItem('cioks_volt_v1',JSON.stringify(cioksVolt));}if(t.bibaMode){bibaMode=t.bibaMode;localStorage.setItem('biba_mode_v1',bibaMode);}selectedJack=null;renderCustomTabs();draw();document.getElementById('statusBar').innerHTML=`📂 Загружен таб: <b>${t.name}</b> (все слои: Аудио, MIDI, DC, 220 В)`;};const d=document.createElement('button');d.className='btn danger';d.textContent='×';d.onclick=()=>{if(confirm('Удалить таб «'+t.name+'»?')){customTabs.splice(idx,1);if(activeTabIdx===idx)activeTabIdx=-1;else if(activeTabIdx>idx)activeTabIdx--;localStorage.setItem('minirack_active_tab_v1',String(activeTabIdx));localStorage.setItem('minirack_tabs_v1',JSON.stringify(customTabs));renderCustomTabs();}};w.appendChild(b);w.appendChild(d);bar.appendChild(w);});}
+function saveCurrentTab(){
+  if(activeTabIdx>=0 && customTabs[activeTabIdx]){
+    customTabs[activeTabIdx].wires=JSON.parse(JSON.stringify(wires));
+    customTabs[activeTabIdx].cioksVolt=JSON.parse(JSON.stringify(cioksVolt));
+    customTabs[activeTabIdx].bibaMode=bibaMode;
+    localStorage.setItem('minirack_tabs_v1',JSON.stringify(customTabs));
+    autoSaveLast();
+    document.getElementById('statusBar').innerHTML=`💾 Сохранено в таб <b>«${customTabs[activeTabIdx].name}»</b> (все слои: ${wires.length} проводов)!`;
+  } else {
+    saveAsTab();
+  }
+}
+function saveAsTab(){if(!wires.length){alert('Сначала соедините хотя бы пару гнёзд!');return;}const name=prompt('Название таба:', 'Схема #'+(customTabs.length+1));if(!name)return;customTabs.push({name:name.trim(),wires:JSON.parse(JSON.stringify(wires)),cioksVolt:JSON.parse(JSON.stringify(cioksVolt)),bibaMode:bibaMode});activeTabIdx=customTabs.length-1;localStorage.setItem('minirack_active_tab_v1',String(activeTabIdx));localStorage.setItem('minirack_tabs_v1',JSON.stringify(customTabs));renderCustomTabs();document.getElementById('statusBar').innerHTML=`✅ Создан и сохранён таб <b>«${name.trim()}»</b> (${wires.length} проводов)!`;}
+
+function autoSaveLast(){
+  try {
+    localStorage.setItem('minirack_last_loaded_v1', JSON.stringify(wires));
+    if(activeTabIdx>=0 && customTabs[activeTabIdx]){
+      customTabs[activeTabIdx].wires=JSON.parse(JSON.stringify(wires));
+      customTabs[activeTabIdx].cioksVolt=JSON.parse(JSON.stringify(cioksVolt));
+      customTabs[activeTabIdx].bibaMode=bibaMode;
+      localStorage.setItem('minirack_tabs_v1',JSON.stringify(customTabs));
+    }
+  } catch(e){}
+}
+function importTabs(ev){
+  const f = ev.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if(Array.isArray(d.tabs)){ customTabs = d.tabs; localStorage.setItem('minirack_tabs_v1', JSON.stringify(customTabs)); renderCustomTabs(); }
+      if(Array.isArray(d.current)){ wires = d.current; autoSaveLast(); draw(); }
+      document.getElementById('statusBar').innerHTML = '✅ Табы и схема успешно загружены из файла!';
+    } catch(e){ alert('Ошибка чтения файла JSON'); }
+  };
+  r.readAsText(f);
+}
+window.addEventListener('beforeunload', autoSaveLast);
+
+function exportTabs(){const b=new Blob([JSON.stringify({current:wires,tabs:customTabs},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='MiniRack_Saved_Tabs.json';a.click();}
+
+let layoutMode = 'AUTO'; // AUTO | PORTRAIT | LANDSCAPE
+function isLandscape(){
+  if(layoutMode === 'LANDSCAPE') return true;
+  if(layoutMode === 'PORTRAIT') return false;
+  return window.innerWidth > (window.screen.width * 0.65);
+}
+function cycleLayout(){
+  const order = ['AUTO', 'LANDSCAPE', 'PORTRAIT'];
+  const labels = {AUTO:'📐 Вид: Авто (Портрет/Ландшафт)', LANDSCAPE:'🖥️ Вид: Ландшафт (2 колонки)', PORTRAIT:'📱 Вид: Портрет (1 колонка)'};
+  layoutMode = order[(order.indexOf(layoutMode)+1)%3];
+  document.getElementById('layoutBtn').textContent = labels[layoutMode];
+  draw();
+}
+function getUnitPos(u){
+  const land = isLandscape();
+  if(land && u.y >= 780){
+    return { x: u.x + 1200, y: u.y - 765 };
+  }
+  return { x: u.x, y: u.y };
+}
+window.addEventListener('resize', () => { if(layoutMode === 'AUTO') draw(); });
+
+function getJackPos(jId){for(const u of UNITS)for(const j of u.jacks)if(j.id===jId){const up=getUnitPos(u);return{x:up.x+j.rx,y:up.y+j.ry,jack:j,unit:u};}return null;}
+function draw(){const c=document.getElementById('rack');const land=isLandscape();
+const h1=document.querySelector('h1');if(h1)h1.style.display=land?'none':'block';
+if(land){
+  c.style.width='100%'; c.style.height='auto'; c.style.maxHeight='none';
+}else{
+  c.style.width='auto'; c.style.height='auto'; c.style.maxHeight='calc(100vh - 165px)';
+}const tw=land?2400:1200,th=land?810:1565;if(c.width!==tw||c.height!==th){c.width=tw;c.height=th;}const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);for(const u of UNITS){const up=getUnitPos(u);ctx.fillStyle=u.color;ctx.strokeStyle=u.border;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(up.x,up.y,u.w,u.h,8);ctx.fill();ctx.stroke();ctx.fillStyle='#f8fafc';ctx.font='bold 12px sans-serif';ctx.fillText(u.name,up.x+10,up.y+18);ctx.fillStyle='#94a3b8';ctx.font='10px sans-serif';ctx.fillText(u.sub,up.x+10,up.y+32);for(const j of u.jacks){const gx=up.x+j.rx,gy=up.y+j.ry,s=selectedJack===j.id;ctx.beginPath();ctx.arc(gx,gy,s?11:8,0,Math.PI*2);ctx.fillStyle=s?'#facc15':(j.type==='RCA'?(j.id.endsWith('R')?'#be123c':'#e2e8f0'):'#090d16');ctx.fill();ctx.lineWidth=2.5;ctx.strokeStyle=s?'#fff':(j.type==='XLR'?'#38bdf8':(j.type==='RCA'?'#94a3b8':(j.type==='DC'?'#f97316':(j.type==='AC'?'#ef4444':'#4ade80'))));ctx.stroke();ctx.fillStyle='#e2e8f0';ctx.font='bold 10px monospace';ctx.textAlign='center';ctx.fillText(j.label,gx,gy+20);ctx.textAlign='left';}}const hasHL = (hoveredWire>=0 || pinnedWires.size>0);
+wires.forEach((w,i)=>{if(i===hoveredWire || pinnedWires.has(i))return;const p1=getJackPos(w.from),p2=getJackPos(w.to);if(!p1||!p2)return;const lr=getWireLayer(p1,p2);if(!layers[lr])return;ctx.save();if(hasHL)ctx.globalAlpha=0.18;ctx.strokeStyle=lr==='AC'?'#ef4444':(lr==='DC'?'#f97316':COLORS[i%COLORS.length]);ctx.lineWidth=lr==='AC'?4:3.2;ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.quadraticCurveTo((p1.x+p2.x)/2,(p1.y+p2.y)/2+30,p2.x,p2.y);ctx.stroke();ctx.restore();});
+const activeIdxs = new Set(pinnedWires); if(hoveredWire>=0) activeIdxs.add(hoveredWire);
+activeIdxs.forEach(idx=>{const hw=wires[idx];if(!hw)return;const p1=getJackPos(hw.from),p2=getJackPos(hw.to);if(p1&&p2&&layers[getWireLayer(p1,p2)]){ctx.save();ctx.strokeStyle='#ffffff';ctx.shadowColor='#ffffff';ctx.shadowBlur=14;ctx.lineWidth=5.5;ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.quadraticCurveTo((p1.x+p2.x)/2,(p1.y+p2.y)/2+30,p2.x,p2.y);ctx.stroke();[p1,p2].forEach(pt=>{ctx.beginPath();ctx.arc(pt.x,pt.y,12,0,Math.PI*2);ctx.lineWidth=3;ctx.stroke();});ctx.restore();}});drawCioksSwitches(ctx);drawBibaSwitch(ctx);autoSaveLast();updateBOM();}
+function updateBOM(){const b=document.getElementById('bomList');if(!wires.length){b.innerHTML='📋 <b>Спецификация кабелей под пайку:</b> пока нет проводов.';return;}let L=[`📋 <b>Спецификация кабелей (всего: ${wires.length}) | Режим SWA Bibarrel: <span style="color:#c084fc">${bibaMode}</span></b>`];wires.forEach((w,i)=>{const p1=getJackPos(w.from),p2=getJackPos(w.to);L.push(`<div onclick="if(event.metaKey||event.ctrlKey){togglePinWire(${i});}" onmouseenter="setHoverWire(${i},true)" onmouseleave="setHoverWire(-1,true)" style="display:flex;align-items:center;gap:8px;margin:2px 0;padding:1px 4px;border-radius:4px;cursor:pointer;${(i===hoveredWire||pinnedWires.has(i))?'background:rgba(255,255,255,0.16);color:#fff;':''}"><button class="btn danger" style="padding:1px 6px;font-size:11px;" onclick="deleteWire(${i})" title="Удалить этот провод">×</button><span>${i+1}. [${p1.unit.name}: <b>${p1.jack.label}</b> (${p1.jack.type})] ━━▶ [${p2.unit.name}: <b>${p2.jack.label}</b> (${p2.jack.type})] // ${p1.jack.type} ↔ ${p2.jack.type}${cioksVolt[p1.jack.id]?' ['+cioksVolt[p1.jack.id]+'V]':''}${cioksVolt[p2.jack.id]?' ['+cioksVolt[p2.jack.id]+'V]':''}</span></div>`);});b.innerHTML=L.join('<br>');}
+function togglePinWire(idx){
+  if(idx<0 || idx>=wires.length) return;
+  if(pinnedWires.has(idx)) pinnedWires.delete(idx); else pinnedWires.add(idx);
+  document.getElementById('statusBar').innerHTML = pinnedWires.size ? `🔗 Выделена цепочка: <b>${pinnedWires.size}</b> проводов (<b>Cmd+клик</b> — добавить/убрать, <b>Esc</b> — снять)` : '✨ Выделение цепочки снято';
+  draw();
+}
+function findWireAt(mx, my){
+  let best=-1, bestD=12;
+  wires.forEach((w,i)=>{
+    const p1=getJackPos(w.from),p2=getJackPos(w.to);
+    if(!p1||!p2||!layers[getWireLayer(p1,p2)]) return;
+    const cx=(p1.x+p2.x)/2, cy=(p1.y+p2.y)/2+30;
+    for(let s=0;s<=40;s++){
+      const t=s/40, mt=1-t;
+      const bx=mt*mt*p1.x+2*mt*t*cx+t*t*p2.x, by=mt*mt*p1.y+2*mt*t*cy+t*t*p2.y;
+      const d=Math.hypot(mx-bx,my-by);
+      if(d<bestD){ bestD=d; best=i; }
+    }
+  });
+  return best;
+}
+function setHoverWire(idx, fromBom){
+  if(hoveredWire === idx) return;
+  hoveredWire = idx;
+  if(hoveredWire >= 0 && wires[hoveredWire]){
+    const p1 = getJackPos(wires[hoveredWire].from), p2 = getJackPos(wires[hoveredWire].to);
+    if(p1 && p2) document.getElementById('statusBar').innerHTML = `🔦 Кабель #${hoveredWire+1}: <b>${p1.unit.name} [${p1.jack.label}]</b> ━━▶ <b>${p2.unit.name} [${p2.jack.label}]</b>`;
+  }
+  draw();
+}
+document.getElementById('rack').addEventListener('mousemove',(e)=>{
+  const c=e.target,r=c.getBoundingClientRect(),mx=(e.clientX-r.left)*(c.width/r.width),my=(e.clientY-r.top)*(c.height/r.height);
+  const best=findWireAt(mx,my);
+  if(false){
+  wires.forEach((w,i)=>{
+    const p1=getJackPos(w.from),p2=getJackPos(w.to);
+    if(!p1||!p2||!layers[getWireLayer(p1,p2)]) return;
+    const cx=(p1.x+p2.x)/2, cy=(p1.y+p2.y)/2+30;
+    for(let s=0;s<=40;s++){
+      const t=s/40, mt=1-t;
+      const bx=mt*mt*p1.x+2*mt*t*cx+t*t*p2.x, by=mt*mt*p1.y+2*mt*t*cy+t*t*p2.y;
+      const d=Math.hypot(mx-bx,my-by);
+      if(d<bestD){ bestD=d; best=i; }
+    }
+  });
+  }
+  c.style.cursor = best>=0 ? 'pointer' : 'default';
+  setHoverWire(best, false);
+});
+document.getElementById('rack').addEventListener('mouseleave',()=>setHoverWire(-1,false));
+document.getElementById('rack').addEventListener('click',(e)=>{const c=e.target,r=c.getBoundingClientRect(),mx=(e.clientX-r.left)*(c.width/r.width),my=(e.clientY-r.top)*(c.height/r.height);
+if(e.metaKey||e.ctrlKey){const hit=findWireAt(mx,my);if(hit>=0){togglePinWire(hit);}return;}for(const u of UNITS){if(u.id==='CDC7'||u.id==='C8'){for(const j of u.jacks){if(cioksVolt[j.id]){const gx=getUnitPos(u).x+j.rx,gy=getUnitPos(u).y+j.ry-56;if(Math.abs(mx-gx)<=13 && my>=gy && my<=gy+44){const order=[9,12,15,18];cioksVolt[j.id]=order[(order.indexOf(cioksVolt[j.id])+1)%4];localStorage.setItem('cioks_volt_v1',JSON.stringify(cioksVolt));draw();return;}}}}}
+const bU=UNITS.find(x=>x.id==='BIBA');if(bU){const bP=getUnitPos(bU);if(mx>=bP.x+185&&mx<=bP.x+267&&my>=bP.y+42&&my<=bP.y+68){bibaMode=(bibaMode==='COMBINE'?'SPLIT':'COMBINE');localStorage.setItem('biba_mode_v1',bibaMode);document.getElementById('statusBar').innerHTML='🔀 SWA Bibarrel переключён в режим: <b>'+bibaMode+'</b>';draw();return;}}
+for(const u of UNITS)for(const j of u.jacks){const upJ=getUnitPos(u);if(Math.hypot(mx-(upJ.x+j.rx),my-(upJ.y+j.ry))<=14){if(!selectedJack){selectedJack=j.id;document.getElementById('statusBar').innerHTML=`🔌 Выбрано: <b>${u.name} [${j.label}]</b>`;}else if(selectedJack===j.id){selectedJack=null;}else{wires.push({from:selectedJack,to:j.id});selectedJack=null;document.getElementById('statusBar').innerHTML='✅ Провод подключён!';}draw();return;}}});
+function deleteWire(idx){pinnedWires.clear();wires.splice(idx,1);selectedJack=null;draw();document.getElementById('statusBar').innerHTML='🗑️ Провод #'+(idx+1)+' удалён из схемы!';}
+function undoWire(){wires.pop();selectedJack=null;draw();document.getElementById('statusBar').innerHTML='↩️ Последний провод отменён (Undo)';}
+window.addEventListener('keydown',(e)=>{if(e.key==='Escape'&&pinnedWires.size){pinnedWires.clear();draw();return;}if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undoWire();}});
+function clearWires(){wires=[];selectedJack=null;draw();}
+function loadPreset(n){wires=[];selectedJack=null;
+if(n==='base')wires=[{from:'GTR_OUT',to:'BUF_IN'},{from:'BUF_OUT',to:'BB_INL'},{from:'BB_OL',to:'PS_IN'},{from:'PS_DIR',to:'J1_IN'},{from:'J1_OUT',to:'V9_IN'},{from:'J1_THRU',to:'J2_IN1'},{from:'PS_ISO',to:'J2_IN2'},{from:'J2_O1',to:'RME_1'},{from:'J2_O2',to:'RME_2'},{from:'V9_OUT',to:'RME_4'},{from:'BB_OR',to:'TU_IN'},{from:'TU_OUT',to:'RME_3'}];
+else if(n==='sony2')wires=[{from:'BB_OR',to:'TU_IN'},{from:'TU_OUT',to:'S_1L'},{from:'S_AO_L',to:'SLO_IN'},{from:'S_BO_L',to:'BASS_IN'},{from:'S_CO_L',to:'JCM_IN'},{from:'SLO_OUT',to:'DU_A'},{from:'BASS_OUT',to:'DU_B'},{from:'DU_OA',to:'DL_IN'},{from:'JCM_OUT',to:'DL_RB'},{from:'DL_OUT',to:'RME_3'}];
+else if(n==='sony3v')wires=[{from:'TU_OUT',to:'S_1L'},{from:'S_BO_L',to:'BASS_IN'},{from:'S_CO_L',to:'JCM_IN'},{from:'BASS_OUT',to:'DU_A'},{from:'JCM_OUT',to:'DU_B'},{from:'DU_OA',to:'RME_3'},{from:'BB_35',to:'S_2R'},{from:'S_AO_R',to:'OCD_IN'},{from:'OCD_OUT',to:'RME_4'}];
+draw();}
+renderCustomTabs();
+const savedLast = localStorage.getItem('minirack_last_loaded_v1');
+if(savedLast){ try{ wires = JSON.parse(savedLast); draw(); document.getElementById('statusBar').innerHTML='🔄 Восстановлена последняя схема (<b>Last Loaded</b>). Нажмите <b>«➕ Сохранить как новый таб»</b>, чтобы закрепить её в верхнем ряду!'; }catch(e){ const _savedWires = JSON.parse(localStorage.getItem('minirack_last_loaded_v1') || 'null');
+if(Array.isArray(_savedWires) && _savedWires.length){
+  wires = _savedWires;
+  renderCustomTabs();
+  draw();
+  document.getElementById('statusBar').innerHTML = '♻️ Восстановлена последняя схема (' + wires.length + ' проводов, все слои)!';
+} else {
+  loadPreset('base');
+} } }
+else { const _savedWires = JSON.parse(localStorage.getItem('minirack_last_loaded_v1') || 'null');
+if(Array.isArray(_savedWires) && _savedWires.length){
+  wires = _savedWires;
+  renderCustomTabs();
+  draw();
+  document.getElementById('statusBar').innerHTML = '♻️ Восстановлена последняя схема (' + wires.length + ' проводов, все слои)!';
+} else {
+  loadPreset('base');
+} }
+</script></body></html>

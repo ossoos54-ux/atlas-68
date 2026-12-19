@@ -1,0 +1,1376 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="UTF-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><title>Тетрадь Теда Грина (10×10)</title>
+<style>
+:root{--bg:#0f1115;--paper:#161920;--ink:#f0f3f8;--accent:#58a6ff;--panel:#1c2028;--txt:#eef2f7;--b:#323846}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:var(--bg);color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif}
+.top{display:flex;flex-wrap:wrap;gap:5px;align-items:center;background:var(--panel);padding:8px 10px;border-radius:10px;border:1px solid var(--b);margin-bottom:10px}
+.btn{padding:5px 8px;border-radius:7px;border:1px solid var(--b);background:#282e3a;color:var(--txt);cursor:pointer;font-size:12.5px;font-weight:600}
+.btn:hover{border-color:#8899b0}
+.btn.act{background:#f0c065!important;color:#0b0d10!important;border-color:#f0c065!important;font-weight:800}
+.sym{font-size:14px;min-width:34px;text-align:center}
+.spread{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media (orientation:portrait),(max-width:1100px){.spread{grid-template-columns:1fr}}
+.sheet{background:var(--paper);color:var(--ink);border-radius:6px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.55);aspect-ratio:1/1.414;display:flex;flex-direction:column}
+.sheet-head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:4px;margin-bottom:6px}
+.sheet-title{font-size:15px;font-weight:700;background:transparent;border:none;color:var(--ink);width:78%;outline:none}
+.sheet-num{font-size:13px;font-weight:700}
+.matrix{display:grid;grid-template-columns:repeat(10,1fr);grid-template-rows:repeat(10,1fr);gap:3px;flex:1}
+.cell{border:1px solid rgba(130,145,175,.25);border-radius:3px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;padding:1px;overflow:hidden}
+.cell:hover{border-color:var(--accent)}
+.cell.sel{outline:2.5px solid var(--accent);background:rgba(88,166,255,.15)}
+.cell.playing{outline:3px solid #f0c065!important;background:rgba(240,192,101,.32)!important}
+.cell-lbl{font-size:9px;font-weight:700;font-family:Menlo,monospace;line-height:1.05;margin-bottom:1px;white-space:nowrap;color:var(--ink)}
+.editor-bar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:var(--panel);padding:10px 14px;border-radius:10px;border:1px solid var(--b);margin-bottom:10px}
+</style></head><body>
+<div class="top">
+  <b style="color:#f0c065;font-size:14.5px">📖 Тетрадь Теда Грина (10×10)</b>
+  <button class="btn" onclick="prevSpread()">◀ Пред.</button>
+  <span id="page-ind" style="font-family:Menlo,monospace;font-size:12.5px;padding:0 4px">Стр. 1–2</span>
+  <button class="btn" onclick="nextSpread()">След. ▶</button>
+  <button class="btn" onclick="addPages()">+ Листы</button>
+  <button id="view-mode-btn" class="btn" style="border-color:#58a6ff;color:#58a6ff" onclick="togglePageMode()">📄 1 стр. / 📖 2 стр.</button>
+  <button id="theme-btn" class="btn" onclick="toggleSheetTheme()">🌙 Тёмный лист</button>
+  <button id="undo-btn" class="btn" style="border-color:#f0c065;color:#f0c065" onclick="undoBook()">↩ Отменить (Cmd+Z)</button>
+  <button class="btn" style="border-color:#63e073;color:#63e073" onclick="exportBook()">💾 Сохранить (.json)</button>
+  <label class="btn" style="cursor:pointer">📂 Открыть (.json)<input type="file" accept=".json" style="display:none" onchange="importBook(event)"></label>
+  <button class="btn" style="border-color:#d2a8ff;color:#d2a8ff" title="Сохранить только текущую пьесу в отдельный .json" onclick="exportPieceJson()">💾 Пьеса</button>
+  <label class="btn" style="border-color:#d2a8ff;color:#d2a8ff;cursor:pointer" title="Вставить сохранённую пьесу начиная с выбранной ячейки">➕ Вставить пьесу<input type="file" accept=".json" style="display:none" onchange="importPieceJson(event)"></label>
+  <button class="btn" style="border-color:#d2a8ff;color:#d2a8ff;font-weight:700" title="Начать новую пьесу с чистого ряда" onclick="startNewPieceNextRow()">↵ Новая пьеса</button>
+  <button class="btn" style="border-color:#f0c065;color:#f0c065" title="Добавить или убрать клетки/ряды как в Dorico (Shift+B)" onclick="openShiftBPopover()">± Клетки (Shift+B)</button>
+  <span style="border-left:1px solid #323846;height:20px;margin:0 2px"></span>
+  <span style="font-size:12.5px;color:#f0c065">BPM:</span>
+  <input type="number" min="25" max="240" value="72" id="bpm-inp" onchange="bookBpm=Number(this.value)||72;localStorage.setItem('ted_book_bpm',bookBpm)" style="width:56px;padding:4px 6px;border-radius:6px;border:1px solid #323846;background:#0f1115;color:#fff;font-size:13px;font-weight:700">
+  <button class="btn" style="border-color:#63e073;color:#63e073" onclick="playRange(0,99)">▶ Страницу</button>
+  <button id="loop-btn" class="btn" style="border-color:#f0c065;color:#f0c065" onclick="toggleLoop()">🔁 Цикл (L–R)</button>
+  <button class="btn" title="Сбросить локаторы L и R" onclick="cycleL=null;cycleR=null;renderAll()">✕ L/R</button>
+  <button class="btn" onclick="const r=Math.floor(selCell/10)*10;playRange(r,r+9)">▶ Ряд</button>
+  <button class="btn" style="border-color:#ff8b73;color:#ff8b73;font-weight:800" onclick="stopPlayback()">⏹ СТОП</button>
+  <button class="btn" style="border-color:#58a6ff;color:#58a6ff" onclick="exportPageMusicXML()">🎼 В Dorico (.musicxml)</button>
+  <label class="btn" style="border-color:#58a6ff;color:#58a6ff;cursor:pointer" title="Импортировать мелодию, аккорды и форму из Dorico (.musicxml)">📥 Из Dorico (.musicxml)<input type="file" accept=".musicxml,.xml" style="display:none" onchange="importMusicXMLFromDorico(event)"></label>
+
+  <button class="btn" style="border-color:#63e073;color:#63e073" title="Поднять мелодию активной пьесы на 1 октаву вверх" onclick="transposeActivePieceOctave(12)">⬆️ +1 Октава (пьеса)</button>
+</div>
+<div class="editor-bar" id="ed-bar"></div>
+<div class="spread" id="spread"></div>
+<script>
+let cycleL = null, cycleR = null;
+var overlayMode = false;
+const OPEN_MIDI = [64, 59, 55, 50, 45, 40];
+let book = JSON.parse(localStorage.getItem("ted_book_10x10") || "null") || [
+  { title: "Страница 1 — Пустой лист (10×10)", cells: Array(100).fill(null) },
+  { title: "Страница 2 — Пустой лист (10×10)", cells: Array(100).fill(null) }
+];
+let spreadIdx = 0, selPage = 0, selCell = 0, curSym = 1, wireMode = false, wireStart = null;
+let selDot = null, undoStack = [];
+function pushUndo() {
+  undoStack.push(JSON.stringify({ book, selPage, selCell }));
+  if (undoStack.length > 40) undoStack.shift();
+}
+function undoBook() {
+  if (!undoStack.length) return;
+  const snap = JSON.parse(undoStack.pop());
+  book = snap.book; selPage = snap.selPage; selCell = snap.selCell; selDot = null;
+  saveBook(); autoBarlines(true);
+}
+let sendOnClick = true, doricoLiveOut = true, bridgeOnline = false, audioCtx = null, playTimers = [], isLooping = false, singlePageMode = false;
+let darkSheet = (localStorage.getItem("ted_dark_sheet") !== "0");
+let bookBpm = Number(localStorage.getItem("ted_book_bpm") || 72);
+
+const DUR_OPTS = [
+  { id: "w",  lbl: "1 (Целая)",      beats: 4.0,  xml: "whole",   dot: false },
+  { id: "hd", lbl: "1/2• (С точкой)",beats: 3.0,  xml: "half",    dot: true  },
+  { id: "h",  lbl: "1/2 (Половин.)", beats: 2.0,  xml: "half",    dot: false },
+  { id: "qd", lbl: "1/4• (С точкой)",beats: 1.5,  xml: "quarter", dot: true  },
+  { id: "q",  lbl: "1/4 (Четверть)", beats: 1.0,  xml: "quarter", dot: false },
+  { id: "ed", lbl: "1/8• (С точкой)",beats: 0.75, xml: "eighth",  dot: true  },
+  { id: "e",  lbl: "1/8 (Восьмая)",  beats: 0.5,  xml: "eighth",  dot: false },
+  { id: "et", lbl: "1/8t (Триоль)",  beats: 1/3,  xml: "eighth",  dot: false, trip: true },
+  { id: "s",  lbl: "1/16 (Шестн.)",  beats: 0.25, xml: "16th",    dot: false }
+];
+
+function getDurObj(id) { return DUR_OPTS.find(x => x.id === (id || "q")) || DUR_OPTS[4]; }
+function saveBook() { localStorage.setItem("ted_book_10x10", JSON.stringify(book)); }
+
+function toRoman(n) {
+  const vals = [20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1];
+  const syms = ["XX","XIX","XVIII","XVII","XVI","XV","XIV","XIII","XII","XI","X","IX","VIII","VII","VI","V","IV","III","II","I"];
+  let res = "";
+  for (let i = 0; i < vals.length; i++) { while (n >= vals[i]) { res += syms[i]; n -= vals[i]; } }
+  return res || "I";
+}
+
+function playPluck(midiNote, delaySec = 0) {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime + delaySec;
+    const freq = 440 * Math.pow(2, (midiNote - 69) / 12);
+    const osc = audioCtx.createOscillator(), osc2 = audioCtx.createOscillator();
+    const filt = audioCtx.createBiquadFilter(), gain = audioCtx.createGain();
+    osc.type = "triangle"; osc2.type = "sine";
+    osc.frequency.setValueAtTime(freq, now); osc2.frequency.setValueAtTime(freq * 2, now);
+    filt.type = "lowpass"; filt.frequency.setValueAtTime(freq * 5, now);
+    filt.frequency.exponentialRampToValueAtTime(freq * 1.4, now + 0.9);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0008, now + 1.4);
+    osc.connect(filt); osc2.connect(filt); filt.connect(gain); gain.connect(audioCtx.destination);
+    osc.start(now); osc2.start(now); osc.stop(now + 1.5); osc2.stop(now + 1.5);
+    if (typeof doricoLiveOut !== "undefined" && doricoLiveOut && typeof bridgeOnline !== "undefined" && bridgeOnline) {
+      if (delaySec <= 0.01) postToBridge([{notes: [midiNote], delay: 0}]);
+      else playTimers.push(setTimeout(function() { postToBridge([{notes: [midiNote], delay: 0}]); }, delaySec * 1000));
+    }
+    if (doricoLiveOut && bridgeOnline) {
+      if (delaySec <= 0.01) postToBridge([{notes: [midiNote], delay: 0}]);
+      else playTimers.push(setTimeout(() => postToBridge([{notes: [midiNote], delay: 0}]), delaySec * 1000));
+    }
+  } catch (e) {}
+}
+
+function postToBridge(events) {
+  fetch("http://127.0.0", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({events}) }).catch(() => {});
+}
+function sendMidiNote(midiNote, delayMs = 0) {
+  playPluck(midiNote, delayMs / 1000);
+  if (!doricoLiveOut) postToBridge([{notes: [midiNote], delay: delayMs}]);
+}
+function dotToMidi(cell, sNum, rf) {
+  const baseF = (cell && cell.fr) ? cell.fr : 1;
+  return OPEN_MIDI[sNum - 1] + ((rf === 0) ? 0 : (baseF + rf - 1));
+}
+function sendCellToDorico(asArpeggio) {
+  const c = book[selPage].cells[selCell];
+  if (!c || !c.dots || !c.dots.length) return;
+  const sorted = [...c.dots].sort((a, b) => (a[2] - b[2]) || (b[0] - a[0]));
+  if (asArpeggio) {
+    sorted.forEach((d, idx) => playPluck(dotToMidi(c, d[0], d[1]), idx * 0.24));
+    postToBridge(sorted.map((d, idx) => ({notes: [dotToMidi(c, d[0], d[1])], delay: idx === 0 ? 0 : 120})));
+  } else {
+    const baseDots = sorted.filter(d => d[2] === 1);
+    const list = baseDots.length ? baseDots : sorted;
+    const notes = list.map(d => dotToMidi(c, d[0], d[1]));
+    notes.forEach(n => playPluck(n, 0));
+    postToBridge([{notes, delay: 0}]);
+  }
+}
+function stopPlayback() {
+  playTimers.forEach(t => clearTimeout(t));
+  playTimers = [];
+  if (audioCtx) { try { audioCtx.close(); } catch (e) {} audioCtx = null; }
+  document.querySelectorAll(".cell.playing").forEach(el => el.classList.remove("playing"));
+}
+
+function toggleLoop() {
+  isLooping = !isLooping;
+  const lb = document.getElementById("loop-btn");
+  if (lb) lb.classList.toggle("act", isLooping);
+  renderSpread();
+  applySheetTheme();
+}
+
+function playRange(startIdx, endIdx) {
+  stopPlayback();
+  if (startIdx === 0 && endIdx === 99) {
+    if (isLooping && cycleL !== null && cycleR !== null) {
+      startIdx = Math.min(cycleL, cycleR);
+      endIdx = Math.max(cycleL, cycleR);
+    } else {
+      const b = getActivePieceBounds();
+      startIdx = b.start;
+      endIdx = Math.max(b.end, b.start);
+    }
+  }
+  const secPerBeat = 60.0 / Math.max(20, Math.min(260, bookBpm));
+  const pg = book[selPage];
+  let seqIndices = [], repAnchor = startIdx, repDone = new Set(), i = startIdx;
+  while (i <= endIdx && i < pg.cells.length) {
+    const c = pg.cells[i];
+    if (!c || (c.isHeader && i > startIdx) || !c.dots || !c.dots.length) {
+      if (i > startIdx) break;
+      i++; continue;
+    }
+    if (c.repStart) repAnchor = i;
+    seqIndices.push(i);
+    if (c.repEnd && !repDone.has(i)) { repDone.add(i); i = repAnchor; continue; }
+    i++;
+  }
+  if (!seqIndices.length) return;
+
+  let cursorSec = 0.05;
+  seqIndices.forEach(idx => {
+    const c = pg.cells[idx], mode = c.playMode || "combo", durs = c.symDurs || {};
+    playTimers.push(setTimeout(() => {
+      document.querySelectorAll(".cell.playing").forEach(el => el.classList.remove("playing"));
+      const el = document.getElementById(`cell_${selPage}_${idx}`);
+      if (el) el.classList.add("playing");
+    }, cursorSec * 1000));
+
+    const bySym = {1:[],2:[],3:[],4:[],5:[]};
+    c.dots.forEach(d => { if (bySym[d[2]]) bySym[d[2]].push(dotToMidi(c, d[0], d[1])); });
+    if (mode === "chord") {
+      const durB = getDurObj(durs["1"]).beats;
+      c.dots.forEach(d => playPluck(dotToMidi(c, d[0], d[1]), cursorSec));
+      cursorSec += durB * secPerBeat;
+    } else if (mode === "melody") {
+      [1,2,3,4,5].forEach(sym => {
+        if (!bySym[sym].length) return;
+        const durB = getDurObj(durs[String(sym)]).beats;
+        bySym[sym].sort((a,b)=>a-b).forEach((m, k) => playPluck(m, cursorSec + k * 0.04));
+        cursorSec += durB * secPerBeat;
+      });
+    } else {
+      let melCursor = cursorSec;
+      if (bySym[1].length) {
+        const d1 = getDurObj(durs["1"]).beats;
+        bySym[1].forEach(m => playPluck(m, cursorSec));
+        melCursor += d1 * secPerBeat;
+      }
+      [2,3,4,5].forEach(sym => {
+        if (!bySym[sym].length) return;
+        const durB = getDurObj(durs[String(sym)]).beats;
+        bySym[sym].forEach(m => playPluck(m, melCursor));
+        melCursor += durB * secPerBeat;
+      });
+      cursorSec = Math.max(cursorSec + 0.1, melCursor);
+    }
+  });
+  playTimers.push(setTimeout(() => {
+    if (isLooping) playRange(startIdx, endIdx);
+    else stopPlayback();
+  }, (cursorSec + 0.15) * 1000));
+}
+
+function drawGridSVG(cell, isBig) {
+  const numFrets = (cell && cell.frets) ? cell.frets : 5;
+  const W = isBig ? 236 : 66, H = isBig ? 260 : 64;
+  const L = isBig ? 64 : 22, T = isBig ? 28 : 8;
+  const dx = isBig ? 28 : 7.4;
+  const dy = (isBig ? 216 : 51) / numFrets;
+  const dots = (cell && cell.dots) ? cell.dots : [];
+  const wires = (cell && cell.wires) ? cell.wires : [];
+  const fr = (cell && cell.fr) ? cell.fr : 1;
+  const ink = darkSheet ? "#f0f3f8" : "#181818";
+  const paper = darkSheet ? "#161920" : "#f6f3eb";
+  const fretCol = darkSheet ? "#4b5368" : "#444";
+  const strCol = darkSheet ? "#6a748f" : "#333";
+  const romCol = darkSheet ? "#f0c065" : "#181818";
+  const wireCol = darkSheet ? "#58a6ff" : "#1b6ca8";
+
+  let svg = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="display:block;width:' + (isBig?W:(singlePageMode?96:66)) + 'px;height:' + (isBig?H:(singlePageMode?92:64)) + 'px">';
+  if (fr > 1 && dots.length > 0) {
+    svg += '<text x="' + (isBig?4:1) + '" y="' + (isBig?(28+dy*0.65):(8+dy*0.85)) + '" fill="' + romCol + '" font-size="' + (isBig?20:10.5) + '" font-weight="600" font-family="-apple-system,BlinkMacSystemFont,sans-serif">' + toRoman(fr) + '</text>';
+  }
+  for (let i = 0; i <= numFrets; i++) {
+    const sw = (i === 0 && fr === 1) ? (isBig ? 3.2 : 1.3) : (isBig ? 1.1 : 0.45);
+    svg += '<line x1="' + L + '" y1="' + (T+i*dy) + '" x2="' + (L+5*dx) + '" y2="' + (T+i*dy) + '" stroke="' + fretCol + '" stroke-width="' + sw + '"/>';
+  }
+  for (let s = 0; s < 6; s++) {
+    svg += '<line x1="' + (L+s*dx) + '" y1="' + T + '" x2="' + (L+s*dx) + '" y2="' + (T+numFrets*dy) + '" stroke="' + strCol + '" stroke-width="' + (isBig?1.3:0.5) + '"/>';
+  }
+  wires.forEach(([s1, r1, s2, r2]) => {
+    const x1 = L + (6 - s1) * dx, y1 = r1 === 0 ? (T - (isBig?12:3)) : T + (r1 - 0.5) * dy;
+    const x2 = L + (6 - s2) * dx, y2 = r2 === 0 ? (T - (isBig?12:3)) : T + (r2 - 0.5) * dy;
+    svg += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + wireCol + '" stroke-width="' + (isBig?2.4:0.9) + '" stroke-dasharray="' + (isBig?'4,2':'1.5,1') + '"/>';
+  });
+  const sortedDots = [...dots].sort((a, b) => a[2] - b[2]);
+  sortedDots.forEach(([sNum, rf, sym]) => {
+    const sameSpot = dots.filter(d => d[0] === sNum && d[1] === rf);
+    const rank = sameSpot.findIndex(d => d[2] === sym);
+    const hasMulti = sameSpot.length > 1;
+    const shiftX = hasMulti ? (rank * (isBig ? 7 : 1.8) - (isBig ? 2 : 0.5)) : 0;
+    const x = L + (6 - sNum) * dx + shiftX;
+    const y = rf === 0 ? (T - (isBig ? 13 : 3.2)) : T + (rf - 0.5) * dy;
+    const baseR = isBig ? Math.min(9.5, dy * 0.36) : Math.min(2.5, dy * 0.34);
+    const r = (hasMulti && rank > 0) ? baseR * 0.85 : baseR;
+    const col = (hasMulti && rank > 0) ? "#f0c065" : ink;
+    if (sym === 1) svg += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + col + '"/>';
+    else if (sym === 2) svg += '<line x1="' + (x-r) + '" y1="' + (y-r) + '" x2="' + (x+r) + '" y2="' + (y+r) + '" stroke="' + col + '" stroke-width="' + (isBig?2.6:0.95) + '"/><line x1="' + (x+r) + '" y1="' + (y-r) + '" x2="' + (x-r) + '" y2="' + (y+r) + '" stroke="' + col + '" stroke-width="' + (isBig?2.6:0.95) + '"/>';
+    else if (sym === 3) svg += '<rect x="' + (x-r) + '" y="' + (y-r) + '" width="' + (r*2) + '" height="' + (r*2) + '" fill="' + paper + '" stroke="' + col + '" stroke-width="' + (isBig?2.2:0.85) + '"/>';
+    else if (sym === 4) svg += '<polygon points="' + x + ',' + (y-r*1.15) + ' ' + (x+r*1.1) + ',' + (y+r) + ' ' + (x-r*1.1) + ',' + (y+r) + '" fill="' + paper + '" stroke="' + col + '" stroke-width="' + (isBig?2.2:0.85) + '"/>';
+    else if (sym === 5) svg += '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + paper + '" stroke="' + col + '" stroke-width="' + (isBig?2.2:0.85) + '"/>';
+  });
+  if (isBig && selDot) {
+    const [ds, drf, dsym] = selDot;
+    const sameSpot = dots.filter(d => d[0] === ds && d[1] === drf);
+    const rank = sameSpot.findIndex(d => d[2] === dsym);
+    if (rank >= 0) {
+      const shiftX = (sameSpot.length > 1) ? (rank * 7 - 2) : 0;
+      const gx = L + (6 - ds) * dx + shiftX;
+      const gy = drf === 0 ? (T - 13) : T + (drf - 0.5) * dy;
+      svg += '<circle cx="' + gx + '" cy="' + gy + '" r="14" fill="none" stroke="#f0c065" stroke-width="2" stroke-dasharray="3,2"/>';
+    }
+  }
+  return svg + '</svg>';
+}
+function getCellObj() {
+  if (!book[selPage].cells[selCell]) book[selPage].cells[selCell] = { name: "", fr: 1, dots: [], wires: [], linkNext: false };
+  return book[selPage].cells[selCell];
+}
+
+function deleteSelectedDot() {
+  const c = getCellObj();
+  if (!c || !c.dots || !c.dots.length) return;
+  pushUndo();
+  if (selDot) {
+    const rmIdx = c.dots.findIndex(d => d[0] === selDot[0] && d[1] === selDot[1] && d[2] === selDot[2]);
+    if (rmIdx >= 0) c.dots.splice(rmIdx, 1);
+    selDot = null;
+  } else {
+    c.dots.pop();
+  }
+  saveBook();
+  
+function checkDoricoBridge() {
+  fetch("http://127.0.0", { method: "GET" })
+    .then(r => { if (!bridgeOnline) { bridgeOnline = true; renderEditor(); } })
+    .catch(() => { if (bridgeOnline) { bridgeOnline = false; renderEditor(); } });
+}
+setInterval(checkDoricoBridge, 4000);
+setTimeout(checkDoricoBridge, 150);
+
+renderAll();
+  try { autoBarlines(true); } catch (e) {}
+}
+
+function clickBigGrid(sNum, rf, isShift) {
+  const c = getCellObj();
+  if (wireMode) {
+    pushUndo();
+    if (!wireStart) wireStart = [sNum, rf];
+    else {
+      if (wireStart[0] !== sNum || wireStart[1] !== rf) c.wires.push([wireStart[0], wireStart[1], sNum, rf]);
+      wireStart = null;
+    }
+    saveBook(); renderAll(); return;
+  }
+
+  const onSpot = c.dots.filter(d => d[0] === sNum && d[1] === rf);
+  const isOverlay = overlayMode || isShift;
+
+  // Если включено наложение и такого символа в этой точке ещё нет — дописываем его
+  if (isOverlay && onSpot.length > 0 && !onSpot.some(d => d[2] === curSym)) {
+    pushUndo();
+    c.dots.push([sNum, rf, curSym]);
+    selDot = [sNum, rf, curSym];
+    if (sendOnClick) sendMidiNote(dotToMidi(c, sNum, rf), 0);
+    saveBook();
+    autoBarlines(true);
+    return;
+  }
+
+  // Если на точке уже стоят ноты — выбираем их (или переключаем между наложенными символами)
+  if (onSpot.length > 0) {
+    let nextTarget = onSpot[onSpot.length - 1];
+    if (selDot && selDot[0] === sNum && selDot[1] === rf && onSpot.length > 1) {
+      const curPos = onSpot.findIndex(d => d[2] === selDot[2]);
+      nextTarget = onSpot[(curPos + 1) % onSpot.length];
+    }
+    selDot = [nextTarget[0], nextTarget[1], nextTarget[2]];
+    curSym = nextTarget[2];
+    if (sendOnClick) sendMidiNote(dotToMidi(c, sNum, rf), 0);
+    renderAll();
+    return;
+  }
+
+  // Клик по пустому ладу — ставим ноту
+  pushUndo();
+  c.dots.push([sNum, rf, curSym]);
+  selDot = [sNum, rf, curSym];
+  if (sendOnClick) sendMidiNote(dotToMidi(c, sNum, rf), 0);
+  saveBook();
+  renderAll();
+  try { autoBarlines(true); } catch (e) {}
+}
+function cellInsertEmpty() { pushUndo();
+  const cells = book[selPage].cells;
+  cells.splice(selCell, 0, null);
+  cells.length = 100;
+  saveBook(); autoBarlines(true);
+}
+function cellDeleteShift() { pushUndo();
+  const cells = book[selPage].cells;
+  cells.splice(selCell, 1);
+  cells.push(null);
+  saveBook(); autoBarlines(true);
+}
+function cellDuplicate() {
+  const cells = book[selPage].cells;
+  const copy = cells[selCell] ? JSON.parse(JSON.stringify(cells[selCell])) : null;
+  const target = Math.min(99, selCell + 1);
+  cells.splice(target, 0, copy);
+  cells.length = 100;
+  selCell = target;
+  saveBook(); autoBarlines(true);
+}
+function cellMove(dir) {
+  const target = selCell + dir;
+  if (target < 0 || target > 99) return;
+  const cells = book[selPage].cells;
+  const tmp = cells[selCell];
+  cells[selCell] = cells[target];
+  cells[target] = tmp;
+  selCell = target;
+  saveBook(); autoBarlines(true);
+}
+function applySheetTheme() {
+  const r = document.documentElement.style;
+  r.setProperty("--paper", darkSheet ? "#161920" : "#f6f3eb");
+  r.setProperty("--ink", darkSheet ? "#f0f3f8" : "#181818");
+  document.body.style.background = darkSheet ? "#0f1115" : "#d8d3c8";
+  document.querySelectorAll(".sheet").forEach(el => {
+    el.style.background = darkSheet ? "#161920" : "#f6f3eb";
+    el.style.color = darkSheet ? "#f0f3f8" : "#181818";
+  });
+  const tb = document.getElementById("theme-btn");
+  if (tb) tb.textContent = darkSheet ? "🌙 Тёмный лист" : "☀️ Светлый лист";
+}
+
+function toggleSheetTheme() {
+  darkSheet = !darkSheet;
+  localStorage.setItem("ted_dark_sheet", darkSheet ? "1" : "0");
+  renderAll();
+}
+
+function togglePageMode() {
+  singlePageMode = !singlePageMode;
+  const sp = document.getElementById("spread");
+  const btn = document.getElementById("view-mode-btn");
+  if (sp) sp.style.gridTemplateColumns = singlePageMode ? "1fr" : "";
+  if (btn) btn.classList.toggle("act", singlePageMode);
+  renderSpread();
+  applySheetTheme();
+}
+
+function detectChordSuggestions(c) {
+  if (!c || c.isHeader || !c.dots || !c.dots.length) return [];
+  const midis = Array.from(new Set(c.dots.map(d => dotToMidi(c, d[0], d[1])))).sort((a, b) => a - b);
+  if (!midis.length) return [];
+
+  const NOTE_SHARP = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  const NOTE_FLAT  = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+  const fmtPc = (pc, useFlat) => (useFlat ? NOTE_FLAT[pc] : NOTE_SHARP[pc]);
+
+  const bassMidi = midis[0];
+  const bassPc = bassMidi % 12;
+  const pcs = Array.from(new Set(midis.map(m => m % 12)));
+
+  if (pcs.length === 1) return Array.from(new Set([NOTE_SHARP[bassPc], NOTE_FLAT[bassPc]]));
+
+  const RAW_TPL = [
+    ["",        "0,4,7",      ""],
+    ["m",       "0,3,7",      ""],
+    ["dim",     "0,3,6",      ""],
+    ["aug",     "0,4,8",      ""],
+    ["sus4",    "0,5,7",      ""],
+    ["sus2",    "0,2,7",      ""],
+    ["5",       "0,7",        ""],
+    ["6",       "0,4,9",      "7"],
+    ["m6",      "0,3,9",      "7"],
+    ["6/9",     "0,4,9,2",    "7"],
+    ["m6/9",    "0,3,9,2",    "7"],
+    ["maj7",    "0,4,11",     "7"],
+    ["7",       "0,4,10",     "7"],
+    ["m7",      "0,3,10",     "7"],
+    ["m(maj7)", "0,3,11",     "7"],
+    ["m7b5",    "0,3,6,10",   ""],
+    ["dim7",    "0,3,6,9",    ""],
+    ["7sus4",   "0,5,10",     "7"],
+    ["maj7#5",  "0,4,8,11",   ""],
+    ["7#5",     "0,4,8,10",   ""],
+    ["7b5",     "0,4,6,10",   ""],
+    ["add9",    "0,4,7,2",    ""],
+    ["m(add9)", "0,3,7,2",    ""],
+    ["maj9",    "0,4,11,2",   "7"],
+    ["9",       "0,4,10,2",   "7"],
+    ["m9",      "0,3,10,2",   "7"],
+    ["7b9",     "0,4,10,1",   "7"],
+    ["7#9",     "0,4,10,3",   "7"],
+    ["11",      "0,10,5",     "4,7,2"],
+    ["m11",     "0,3,10,5",   "7,2"],
+    ["maj7#11", "0,4,11,6",   "7,2"],
+    ["7#11",    "0,4,10,6",   "7,2"],
+    ["13",      "0,4,10,9",   "7,2"],
+    ["m13",     "0,3,10,9",   "7,2,5"],
+    ["maj13",   "0,4,11,9",   "7,2"],
+    ["13sus4",  "0,5,10,9",   "7,2"],
+    ["7alt",    "0,4,10",     "1,3,6,8"]
+  ];
+
+  const candidates = [];
+  for (let root = 0; root < 12; root++) {
+    const ivs = pcs.map(p => (p - root + 12) % 12);
+    const hasRoot = ivs.includes(0);
+    if (!hasRoot && pcs.length < 3) continue;
+
+    RAW_TPL.forEach(([suf, reqStr, optStr]) => {
+      const req = reqStr ? reqStr.split(",").map(Number) : [];
+      const opt = optStr ? optStr.split(",").map(Number) : [];
+      const missingReq = req.filter(r => r !== 0 && !ivs.includes(r));
+      if (missingReq.length > 0) return;
+
+      const allowed = new Set(req.concat(opt));
+      const extra = ivs.filter(iv => !allowed.has(iv));
+      if (extra.length > 1) return;
+      if (suf === "7alt" && !ivs.some(x => x === 1 || x === 3 || x === 6 || x === 8)) return;
+
+      let score = 50;
+      if (root === bassPc) score += 35;
+      if (hasRoot) score += 20;
+      else score -= 18;
+      score += (ivs.length - extra.length) * 8;
+      score -= extra.length * 22;
+      if (req.includes(7) && !ivs.includes(7)) score -= 4;
+
+      const useFlat = (root === 1 || root === 3 || root === 5 || root === 8 || root === 10) || suf.includes("b");
+      const rName = fmtPc(root, useFlat);
+      const bName = fmtPc(bassPc, useFlat);
+      const label = (root === bassPc) ? (rName + suf) : (rName + suf + "/" + bName);
+      candidates.push({ label, score });
+    });
+  }
+
+  candidates.sort((a, b) => b.score - a.score);
+  const out = [];
+  for (const cand of candidates) {
+    if (!out.includes(cand.label)) out.push(cand.label);
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+function renderEditor() {
+  const c = book[selPage].cells[selCell] || { name: "", fr: 1, dots: [], wires: [], linkNext: false };
+  const numFrets = c.frets || 5;
+  const W = 236, H = 260, L = 64, T = 28, dx = 28, dy = 216 / numFrets;
+  const bgCol = darkSheet ? "#161920" : "#f6f3eb";
+  let overlay = '<div style="position:relative;width:' + W + 'px;height:' + H + 'px;background:' + bgCol + ';border-radius:8px;border:2px solid #58a6ff;cursor:pointer">';
+  overlay += drawGridSVG(c, true);
+  overlay += '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="position:absolute;inset:0">';
+  for (let s = 6; s >= 1; s--) {
+    const x = L + (6 - s) * dx;
+    overlay += '<circle cx="' + x + '" cy="' + (T - 13) + '" r="11" fill="transparent" onclick="clickBigGrid(' + s + ',0,event.shiftKey)"/>';
+    for (let rf = 1; rf <= numFrets; rf++) {
+      const y = T + (rf - 0.5) * dy;
+      overlay += '<rect x="' + (x - 13) + '" y="' + (y - dy * 0.46) + '" width="26" height="' + (dy * 0.92) + '" fill="transparent" onclick="clickBigGrid(' + s + ',' + rf + ',event.shiftKey)"/>';
+    }
+  }
+  overlay += '</svg></div>';
+
+  const syms = [[1,"● (1-я / Тон)"],[2,"✕ (2-я мел.)"],[3,"□ (3-я мел.)"],[4,"△ (4-я мел.)"],[5,"○ (5-я / Opt)"]];
+  const symBtns = syms.map(([id, lbl]) => `<button class="btn sym ${!wireMode && curSym===id?'act':''}" onclick="wireMode=false;wireStart=null;curSym=${id};renderEditor()">${lbl}</button>`).join("");
+
+  document.getElementById("ed-bar").innerHTML = `
+    ${overlay}
+    <div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:6px">
+      <div style="font-size:13.5px;color:#f0c065;font-weight:700">Стр. ${selPage+1}, Ячейка №${selCell+1} (Ряд ${Math.floor(selCell/10)+1}, Кол. ${(selCell%10)+1})</div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">${symBtns}
+        <button class="btn ${overlayMode?'act':''}" style="border-color:#f0c065;color:#f0c065;margin-left:4px" onclick="overlayMode=!overlayMode;renderEditor()">⊕ Наложение (●+✕)</button>
+        <button class="btn" style="border-color:#ff8b73;color:#ff8b73" onclick="deleteSelectedDot()">✕ Удалить ноту</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+        <button class="btn ${wireMode?'act':''}" style="border-color:#58a6ff" onclick="wireMode=!wireMode;wireStart=null;renderEditor()">🔌 Провод (${wireStart?'2-я нота':'1-я➔2-я'})</button>
+        <button class="btn ${c.linkNext?'act':''}" onclick="const o=getCellObj();o.linkNext=!o.linkNext;saveBook();renderAll()">🔗 Связь →</button>
+        <button class="btn ${c.repStart?'act':''}" style="border-color:#ff8b73" onclick="const o=getCellObj();o.repStart=!o.repStart;saveBook();renderAll()">||: Начало</button>
+        <button class="btn ${c.repEnd?'act':''}" style="border-color:#ff8b73" onclick="const o=getCellObj();o.repEnd=!o.repEnd;saveBook();renderAll()">:|| Конец</button>
+        <button class="btn ${c.volta===1?'act':''}" style="border-color:#f0c065;color:#f0c065" onclick="pushUndo();const o=getCellObj();o.volta=(o.volta===1)?0:1;saveBook();renderAll()">1. Вольта</button>
+        <button class="btn ${c.volta===2?'act':''}" style="border-color:#f0c065;color:#f0c065" onclick="pushUndo();const o=getCellObj();o.volta=(o.volta===2)?0:2;saveBook();renderAll()">2. Вольта</button>
+        <button class="btn ${c.barline?'act':''}" style="border-color:#63e073;color:#63e073" onclick="pushUndo();const o=getCellObj();o.barline=!o.barline;saveBook();renderAll()">| Тактовая черта</button>
+        ${['A','B','C','D','Intro','Bridge'].map(sec => `<button class="btn ${c.secMark===sec?'act':''}" style="padding:3px 7px;font-size:11.5px;border-color:#f0c065" onclick="pushUndo();const o=getCellObj();o.secMark=(o.secMark==='${sec}')?'':'${sec}';saveBook();renderAll()">[${sec}]</button>`).join('') +
+        '<span style="font-size:12px;color:#a8b2c3;margin-left:4px">Размер:</span>' +
+        ['4/4','3/4','2/4','5/4','6/8'].map(ts => `<button class="btn ${c.timeSig===ts?'act':''}" style="padding:3px 6px;font-size:11px;border-color:#58a6ff" onclick="pushUndo();const o=getCellObj();o.timeSig=(o.timeSig==='${ts}')?'':'${ts}';saveBook();autoBarlines()">${ts}</button>`).join('') +
+        (c.timeSig ? `<button class="btn" style="padding:3px 6px;font-size:11px;border-color:#ff8b73;color:#ff8b73" title="Убрать размер" onclick="pushUndo();const o=getCellObj();o.timeSig='';saveBook();autoBarlines()">✕</button>` : '')}
+        <button class="btn" onclick="if(book[selPage].cells[selCell]){book[selPage].cells[selCell].wires=[];saveBook();renderAll()}">Убрать провода</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+        <input id="cell-name-inp" value="${(c.name||'').replace(/"/g,'&quot;')}" placeholder="Название пьесы / части / аккорда..." onkeydown="event.stopPropagation();if(event.key==='Enter')this.blur();" oninput="const o=getCellObj();o.name=this.value;saveBook();renderSpread();applySheetTheme()" style="padding:6px 9px;border-radius:6px;border:1px solid #58a6ff;background:#0f1115;color:#fff;font-size:13.5px;width:230px">
+        <span style="font-size:12.5px">Позиция:</span>
+        <button class="btn" style="padding:3px 7px" onclick="const o=getCellObj();pushUndo();o.fr=Math.max(1,(o.fr||1)-1);saveBook();renderAll()">−</button>
+        <b style="min-width:20px;text-align:center;color:#f0c065">${c.fr||1}</b>
+        <button class="btn" style="padding:3px 7px" onclick="const o=getCellObj();pushUndo();o.fr=Math.min(18,(o.fr||1)+1);saveBook();renderAll()">+</button>
+        <span style="font-size:12.5px;margin-left:4px">Ладов:</span>
+        <button class="btn" style="padding:3px 7px" onclick="const o=getCellObj();o.frets=Math.max(4,(o.frets||5)-1);saveBook();renderAll()">−</button>
+        <b style="min-width:18px;text-align:center;color:#63e073">${c.frets||5}</b>
+        <button class="btn" style="padding:3px 7px" onclick="const o=getCellObj();o.frets=Math.min(8,(o.frets||5)+1);saveBook();renderAll()">+</button>
+        <button class="btn ${c.isHeader?'act':''}" style="border-color:#f0c065;color:#f0c065" onclick="const o=getCellObj();o.isHeader=!o.isHeader;if(o.isHeader&&!o.name)o.name='Пьеса №2';saveBook();renderAll()">📌 Заголовок</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+        <span style="color:#a8b2c3;font-size:12px">🎼 Варианты аккорда:</span>
+        ${(() => {
+          const sugs = detectChordSuggestions(c);
+          if (!sugs.length) return '<span style="color:#6a748f;font-size:12px">поставь ноты на грифе для подсказки</span>';
+          return sugs.map(sg => `<button class="btn ${c.name===sg?'act':''}" style="padding:3px 8px;font-size:12px;border-color:#58a6ff;color:#eef2f7" onclick="pushUndo();const o=getCellObj();o.name='${sg.replace(/'/g,"\'")}';saveBook();renderAll()">${sg}</button>`).join('');
+        })()}
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;border-top:1px solid #323846;padding-top:5px">
+        <span style="color:#a8b2c3;font-size:12px">Ячейка:</span>
+        <button class="btn" style="padding:3px 7px;font-size:12px" onclick="cellInsertEmpty()">➕ Вставить</button>
+        <button class="btn" style="padding:3px 7px;font-size:12px;border-color:#63e073;color:#63e073" onclick="cellDuplicate()">📋 Дублировать</button>
+        <button class="btn" style="padding:3px 7px;font-size:12px" onclick="cellMove(-1)">◀ Сдвинуть</button>
+        <button class="btn" style="padding:3px 7px;font-size:12px" onclick="cellMove(1)">Сдвинуть ▶</button>
+        <button class="btn" style="padding:3px 7px;font-size:12px;border-color:#ff8b73;color:#ff8b73" onclick="cellDeleteShift()">✂️ Удалить со сдвигом</button>
+        <button class="btn" style="padding:3px 7px;font-size:12px;border-color:#ff8b73;color:#ff8b73" onclick="pushUndo();book[selPage].cells[selCell]=null;selDot=null;saveBook();renderAll()">Очистить</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;border-top:1px solid #323846;padding-top:5px">
+        <span style="color:#f0c065;font-weight:700;font-size:12.5px">⏱ Режим:</span>
+        <button class="btn ${(c.playMode||'combo')==='chord'?'act':''}" style="padding:3px 7px;font-size:12px" onclick="const o=getCellObj();pushUndo();o.playMode='chord';saveBook();autoBarlines(true)">🎹 Аккорд</button>
+        <button class="btn ${(c.playMode||'combo')==='melody'?'act':''}" style="padding:3px 7px;font-size:12px" onclick="const o=getCellObj();pushUndo();o.playMode='melody';saveBook();autoBarlines(true)">🎵 Мелодия</button>
+        <button class="btn ${(c.playMode||'combo')==='combo'?'act':''}" style="padding:3px 7px;font-size:12px" onclick="const o=getCellObj();pushUndo();o.playMode='combo';saveBook();autoBarlines(true)">🔀 Комбо</button>
+        <button class="btn" style="padding:3px 8px;font-size:12px;border-color:#63e073;color:#63e073" onclick="playRange(selCell,selCell)">▶ Ячейку</button>
+        <span style="color:#63e073;font-weight:700;font-size:12.5px;margin-left:4px">🎹 Dorico (${bridgeOnline ? '🟢 8765' : '🔴 выкл'}):</span>
+        <button class="btn ${doricoLiveOut?'act':''}" style="padding:4px 8px;font-size:12px" onclick="doricoLiveOut=!doricoLiveOut;renderEditor()">🎸 Через Dorico: ${doricoLiveOut?'ВКЛ':'ВЫКЛ'}</button>
+        <button class="btn ${sendOnClick?'act':''}" style="padding:3px 7px;font-size:12px" onclick="sendOnClick=!sendOnClick;renderEditor()">🔊 Клик: ${sendOnClick?'ВКЛ':'ВЫКЛ'}</button>
+        <button class="btn" style="padding:3px 8px;font-size:12px;border-color:#63e073;color:#63e073" onclick="sendCellToDorico(false)">▶ Аккорд</button>
+        <button class="btn" style="padding:3px 8px;font-size:12px;border-color:#f0c065;color:#f0c065" onclick="sendCellToDorico(true)">▶ Арпеджио</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+        <span style="color:#a8b2c3;font-size:12px">Длительности:</span>
+        ${[1,2,3,4,5].map(sid => {
+          const symChar = ["","●","✕","□","△","○"][sid];
+          const curD = (c.symDurs && c.symDurs[sid]) ? c.symDurs[sid] : "q";
+          const opts = DUR_OPTS.map(o => `<option value="${o.id}" ${o.id===curD?'selected':''}>${o.lbl}</option>`).join("");
+          return `<label style="font-size:12px;background:#12151c;padding:2px 5px;border-radius:6px;border:1px solid #2e3442">${symChar} <select onchange="const o=getCellObj();if(!o.symDurs)o.symDurs={};pushUndo();o.symDurs[${sid}]=this.value;saveBook();autoBarlines(true)" style="background:#0f1115;color:#f0c065;border:none;font-size:11.5px">${opts}</select></label>`;
+        }).join("")}
+      </div>
+    </div>`;
+}
+
+function onCellClick(pIdx, i, ev) {
+  if (ev && ev.shiftKey && pIdx === selPage) {
+    cycleL = Math.min(selCell, i);
+    cycleR = Math.max(selCell, i);
+    if (!isLooping) {
+      isLooping = true;
+      const lb = document.getElementById("loop-btn");
+      if (lb) lb.classList.add("act");
+    }
+    renderAll();
+    return;
+  }
+  selPage = pIdx;
+  selCell = i;
+  wireStart = null;
+  selDot = null;
+  renderAll();
+}
+
+function renderSpread() {
+  document.getElementById("page-ind").textContent = `Стр. ${spreadIdx+1}–${Math.min(book.length, spreadIdx+2)} из ${book.length}`;
+  const sp = document.getElementById("spread"); sp.innerHTML = "";
+  (singlePageMode ? [selPage] : [spreadIdx, spreadIdx + 1]).forEach(pIdx => {
+    if (pIdx >= book.length) return;
+    const pg = book[pIdx];
+    let cellsHtml = "";
+    for (let i = 0; i < 100; i++) {
+      const c = pg.cells[i], isSel = (pIdx === selPage && i === selCell);
+      if (c && c.isHeader) {
+        cellsHtml += `<div id="cell_${pIdx}_${i}" class="cell ${isSel?'sel':''}" style="background:rgba(130,145,175,0.12);border:1.5px solid var(--ink);justify-content:center;padding:2px" onclick="onCellClick(${pIdx}, ${i}, event)">
+          <div style="font-family:Georgia,serif;font-weight:900;font-size:10px;line-height:1.15;text-align:center;color:var(--ink);word-break:break-word">${c.name || 'Новая пьеса'}</div>
+        </div>`;
+      } else {
+        const linkMark = (c && c.linkNext) ? `<span style="position:absolute;right:1px;top:50%;color:#58a6ff;font-weight:900;font-size:11px">→</span>` : "";
+        const repL = (c && c.repStart) ? `<span style="position:absolute;left:1px;top:2px;color:${isLooping?'#ff5252':'#888'};opacity:${isLooping?'1':'0.45'};font-weight:${isLooping?'900':'500'};font-size:${isLooping?'11px':'9px'};font-family:Menlo">||:</span>` : "";
+        const repR = (c && c.repEnd) ? `<span style="position:absolute;right:1px;top:2px;color:${isLooping?'#ff5252':'#888'};opacity:${isLooping?'1':'0.45'};font-weight:${isLooping?'900':'500'};font-size:${isLooping?'11px':'9px'};font-family:Menlo">:||</span>` : "";
+        const secBadge = (c && c.secMark) ? `<span style="position:absolute;left:2px;top:1px;border:1px solid var(--ink);padding:0 3px;font-size:8.5px;font-weight:900;font-family:Georgia,serif;line-height:1.1;color:var(--ink);background:var(--paper);z-index:2">${c.secMark}</span>` : '';
+        const tsBadge = (c && c.timeSig) ? `<span style="position:absolute;left:2px;bottom:1px;padding:0 3px;border-radius:3px;font-size:8.5px;font-weight:800;font-family:Menlo,monospace;line-height:1.1;color:#58a6ff;background:rgba(15,17,21,0.85);border:1px solid rgba(88,166,255,0.5);z-index:2">${c.timeSig}</span>` : '';
+        const voltaBadge = (c && c.volta) ? `<span style="position:absolute;right:2px;top:1px;border-top:1.5px solid #f0c065;border-left:1.5px solid #f0c065;padding:0 3px;font-size:8.5px;font-weight:900;font-family:Menlo,monospace;line-height:1.1;color:#f0c065;background:rgba(15,17,21,0.85);z-index:2">${c.volta}.</span>` : '';
+        const inCycle = (pIdx === selPage && cycleL !== null && cycleR !== null && i >= Math.min(cycleL, cycleR) && i <= Math.max(cycleL, cycleR));
+        const isCycL = (pIdx === selPage && cycleL === i);
+        const isCycR = (pIdx === selPage && cycleR === i);
+        const barStyle = ((c && c.barline) ? 'border-right:1.5px solid var(--ink);' : '') +
+                         (inCycle ? 'border-top:2.5px solid #a371f7;background:rgba(163,113,247,0.10);' : '');
+        const cycTag = (isCycL || isCycR) ? `<span style="position:absolute;right:2px;bottom:1px;padding:0 3px;border-radius:3px;font-size:8px;font-weight:900;font-family:Menlo,monospace;color:#d2a8ff;background:rgba(45,28,75,0.9);border:1px solid #a371f7;z-index:2">${isCycL&&isCycR?'[L·R]':(isCycL?'[L':'R]')}</span>` : '';
+        cellsHtml += `<div id="cell_${pIdx}_${i}" class="cell ${isSel?'sel':''}" style="${barStyle}" onclick="onCellClick(${pIdx}, ${i}, event)">
+          <div class="cell-lbl">${(c && c.name) ? c.name : '&nbsp;'}</div>${secBadge}${tsBadge}${voltaBadge}${cycTag}${repL}${drawGridSVG(c, false)}${repR}${linkMark}
+        </div>`;
+      }
+    }
+    sp.innerHTML += `<div class="sheet">
+      <div class="sheet-head"><input class="sheet-title" value="${pg.title}" onchange="book[${pIdx}].title=this.value;saveBook()"><span class="sheet-num">p. ${pIdx+1}</span></div>
+      <div class="matrix">${cellsHtml}</div>
+    </div>`;
+  });
+}
+
+function renderAll() { renderEditor(); renderSpread(); applySheetTheme(); }
+function prevSpread() { if (spreadIdx >= 2) { spreadIdx -= 2; selPage = spreadIdx; renderAll(); } }
+function nextSpread() { if (spreadIdx + 2 < book.length) { spreadIdx += 2; selPage = spreadIdx; renderAll(); } }
+function addPages() {
+  const n = book.length;
+  book.push({ title: `Страница ${n+1} — Новая`, cells: Array(100).fill(null) });
+  book.push({ title: `Страница ${n+2} — Новая`, cells: Array(100).fill(null) });
+  spreadIdx = n; selPage = n; selCell = 0; saveBook(); autoBarlines(true);
+}
+function exportBook() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(book, null, 2)], {type: "application/json"}));
+  a.download = "Тетрадь_Теда_Грина_10x10.json"; a.click();
+}
+
+function getActivePieceBounds() {
+  const pg = book[selPage];
+  let start = selCell;
+  while (start > 0) {
+    const prev = pg.cells[start - 1];
+    if (prev && prev.isHeader) { start = start - 1; break; }
+    start--;
+  }
+  let lastFilled = start;
+  for (let i = start; i < pg.cells.length; i++) {
+    const c = pg.cells[i];
+    if (i > start && c && c.isHeader && !c.secMark) break;
+    if (c && (c.isHeader || (c.dots && c.dots.length) || c.name)) lastFilled = i;
+  }
+  const slice = pg.cells.slice(start, lastFilled + 1);
+  const hdrCell = slice.find(x => x && x.isHeader && x.name);
+  const firstNamed = slice.find(x => x && x.name);
+  const title = (hdrCell && hdrCell.name) || (firstNamed && firstNamed.name) || pg.title || "Пьеса_Теда_Грина";
+  return { start, end: lastFilled, title, cells: slice };
+}
+
+function startNewPieceNextRow() {
+  const pg = book[selPage];
+  const curRowStart = Math.floor(selCell / 10) * 10;
+  let curRowEmpty = true;
+  for (let i = curRowStart; i < curRowStart + 10; i++) {
+    const c = pg.cells[i];
+    if (c && (c.isHeader || (c.dots && c.dots.length) || c.name)) { curRowEmpty = false; break; }
+  }
+
+  let targetIdx = curRowStart;
+  if (!curRowEmpty) {
+    let lastUsed = -1;
+    for (let i = 0; i < pg.cells.length; i++) {
+      const c = pg.cells[i];
+      if (c && (c.isHeader || (c.dots && c.dots.length) || c.name)) lastUsed = i;
+    }
+    targetIdx = lastUsed < 0 ? 0 : (Math.floor(lastUsed / 10) + 1) * 10;
+  }
+
+  if (targetIdx >= pg.cells.length) {
+    alert("На этом листе больше нет свободных рядов — добавьте новые листы (+ Листы).");
+    return;
+  }
+  pushUndo();
+  selCell = targetIdx;
+  selDot = null;
+  wireStart = null;
+  pg.cells[selCell] = { name: "Новая пьеса", fr: 1, dots: [], wires: [], linkNext: false, isHeader: true };
+  saveBook();
+  renderAll();
+  setTimeout(() => {
+    const el = document.getElementById("cell-name-inp");
+    if (el) { el.focus(); el.select(); }
+  }, 20);
+}
+
+function openShiftBPopover() {
+  let pop = document.getElementById("shift-b-pop");
+  if (pop) pop.remove();
+  pop = document.createElement("div");
+  pop.id = "shift-b-pop";
+  pop.style.cssText = "position:fixed;top:18%;left:50%;transform:translateX(-50%);z-index:9999;background:#161920;border:2px solid #f0c065;border-radius:10px;padding:12px 16px;box-shadow:0 12px 32px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:8px;min-width:310px";
+  pop.innerHTML = `
+    <div style="font-size:13px;font-weight:700;color:#f0c065">± Добавить / убрать клетки (как Shift+B в Dorico)</div>
+    <input id="shift-b-inp" placeholder="+5, -3 или +2r / -1r (ряды)..." style="padding:7px 10px;border-radius:6px;border:1px solid #58a6ff;background:#0f1115;color:#fff;font-size:15px;font-family:Menlo,monospace">
+    <div style="font-size:11.5px;color:#9aa3b2"><b>+5</b> — вставить 5 клеток | <b>-3</b> — убрать 3 | <b>+2r</b> — вставить 2 ряда | <b>Enter</b> — ОК, <b>Esc</b> — отмена</div>
+  `;
+  document.body.appendChild(pop);
+  const inp = document.getElementById("shift-b-inp");
+  inp.focus();
+  inp.addEventListener("keydown", function(ev) {
+    ev.stopPropagation();
+    if (ev.key === "Escape") { pop.remove(); return; }
+    if (ev.key === "Enter") {
+      const raw = inp.value.trim().toLowerCase();
+      pop.remove();
+      const m = raw.match(/^([+-]?\d+)\s*(r|р)?$/);
+      if (!m) return;
+      let delta = parseInt(m[1], 10);
+      if (m[2]) delta *= 10;
+      if (!delta) return;
+
+      pushUndo();
+      const pg = book[selPage];
+      if (delta > 0) {
+        const blanks = Array(delta).fill(null);
+        pg.cells.splice(selCell, 0, ...blanks);
+        pg.cells.length = 100;
+      } else {
+        const delCount = Math.min(Math.abs(delta), 100 - selCell);
+        pg.cells.splice(selCell, delCount);
+        while (pg.cells.length < 100) pg.cells.push(null);
+      }
+      selDot = null;
+      wireStart = null;
+      saveBook();
+      renderAll();
+    }
+  });
+}
+
+function exportPieceJson() {
+  const bounds = getActivePieceBounds();
+  const slice = bounds.cells.map(x => x ? JSON.parse(JSON.stringify(x)) : null);
+  const payload = {
+    type: "ted_greene_piece_v1",
+    title: bounds.title,
+    bpm: bookBpm,
+    timeSigBeats: (typeof timeSigBeats !== "undefined" ? timeSigBeats : 4),
+    cells: slice
+  };
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+  a.download = bounds.title.replace(/[^a-zA-Zа-яА-Я0-9_-]+/g, "_") + ".json";
+  a.click();
+}
+
+function importPieceJson(ev) {
+  const f = ev.target.files[0];
+  ev.target.value = "";
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const data = JSON.parse(r.result);
+      let cellsToInsert = null;
+      if (data && data.type === "ted_greene_piece_v1" && Array.isArray(data.cells)) {
+        cellsToInsert = data.cells;
+      } else if (Array.isArray(data) && data[0] && Array.isArray(data[0].cells)) {
+        // Если выбрали файл целой книги — берём заполненную часть 1-й страницы
+        const raw = data[0].cells;
+        let last = raw.length - 1;
+        while (last > 0 && !raw[last]) last--;
+        cellsToInsert = raw.slice(0, last + 1);
+      }
+      if (!cellsToInsert || !cellsToInsert.length) return;
+
+      pushUndo();
+      const pg = book[selPage];
+      for (let i = 0; i < cellsToInsert.length && (selCell + i) < pg.cells.length; i++) {
+        pg.cells[selCell + i] = cellsToInsert[i] ? JSON.parse(JSON.stringify(cellsToInsert[i])) : null;
+      }
+      saveBook();
+      renderAll();
+    } catch (e) {
+      alert("Не удалось прочитать файл пьесы: " + e.message);
+    }
+  };
+  r.readAsText(f);
+}
+
+function importBook(ev) {
+  const f = ev.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { book = JSON.parse(r.result); spreadIdx = 0; selPage = 0; selCell = 0; saveBook(); renderAll(); };
+  r.readAsText(f);
+}
+function midiToXmlPitch(m) {
+  const names = [["C",0],["C",1],["D",0],["E",-1],["E",0],["F",0],["F",1],["G",0],["A",-1],["A",0],["B",-1],["B",0]];
+  const oct = Math.floor(m / 12) - 1, [step, alt] = names[m % 12];
+  return `<pitch><step>${step}</step>${alt?`<alter>${alt}</alter>`:''}<octave>${oct}</octave></pitch>`;
+}
+function getCellBeats(c) {
+  if (!c || c.isHeader || !c.dots || !c.dots.length) return 0;
+  const mode = c.playMode || "combo", durs = c.symDurs || {};
+  if (mode === "chord") return getDurObj(durs["1"]).beats;
+  const bySym = {1:[],2:[],3:[],4:[],5:[]};
+  c.dots.forEach(d => { if (bySym[d[2]]) bySym[d[2]].push(d); });
+  let sum = 0;
+  [1,2,3,4,5].forEach(sid => { if (bySym[sid].length) sum += getDurObj(durs[String(sid)]).beats; });
+  return sum;
+}
+
+function parseTimeSig(tsStr, fallbackBeats) {
+  if (!tsStr) return { beats: fallbackBeats, num: fallbackBeats, den: 4 };
+  const [n, d] = tsStr.split("/").map(Number);
+  return { beats: n * (4 / d), num: n, den: d };
+}
+
+function autoBarlines(silent) {
+  if (!silent) pushUndo();
+  const pg = book[selPage];
+  let curBarBeats = (typeof timeSigBeats !== "undefined" ? timeSigBeats : 4);
+  let acc = 0;
+  for (let i = 0; i < pg.cells.length; i++) {
+    const c = pg.cells[i];
+    if (!c || c.isHeader || !c.dots || !c.dots.length) {
+      acc = 0;
+      continue;
+    }
+    if (c.timeSig) {
+      curBarBeats = parseTimeSig(c.timeSig, curBarBeats).beats;
+      acc = 0;
+    }
+    const b = getCellBeats(c);
+    const nextC = (i + 1 < pg.cells.length) ? pg.cells[i + 1] : null;
+    const nextStartsNew = nextC && (nextC.secMark || nextC.repStart || nextC.timeSig || nextC.isHeader);
+    acc = Math.round((acc + b) * 1000) / 1000;
+    if (acc >= curBarBeats - 0.001 || nextStartsNew) {
+      c.barline = true;
+      acc = 0;
+    } else {
+      c.barline = false;
+    }
+  }
+  saveBook();
+  renderAll();
+}
+
+
+function xmlKindToSuffix(kindEl) {
+  if (!kindEl) return "";
+  const txt = kindEl.getAttribute("text");
+  if (txt !== null) return txt;
+  const k = (kindEl.textContent || "").trim();
+  const map = {
+    "major": "", "minor": "m", "dominant": "7", "major-seventh": "maj7",
+    "minor-seventh": "m7", "half-diminished": "m7b5", "diminished": "dim",
+    "diminished-seventh": "dim7", "augmented": "aug", "suspended-fourth": "sus4",
+    "suspended-second": "sus2", "major-sixth": "6", "minor-sixth": "m6",
+    "dominant-ninth": "9", "major-ninth": "maj9", "minor-ninth": "m9",
+    "dominant-11th": "11", "minor-11th": "m11", "dominant-13th": "13",
+    "major-minor": "m(maj7)", "power": "5"
+  };
+  return (k in map) ? map[k] : k;
+}
+
+function xmlHarmToLabel(harmEl) {
+  const rStep = harmEl.querySelector("root > root-step");
+  if (!rStep) return "";
+  const step = rStep.textContent.trim();
+  const altEl = harmEl.querySelector("root > root-alter");
+  const alt = altEl ? Number(altEl.textContent.trim()) : 0;
+  const altStr = alt === 1 ? "#" : (alt === -1 ? "b" : (alt === 2 ? "##" : (alt === -2 ? "bb" : "")));
+  const suf = xmlKindToSuffix(harmEl.querySelector("kind"));
+  let bassStr = "";
+  const bStep = harmEl.querySelector("bass > bass-step");
+  if (bStep) {
+    const bAltEl = harmEl.querySelector("bass > bass-alter");
+    const bAlt = bAltEl ? Number(bAltEl.textContent.trim()) : 0;
+    const bAltStr = bAlt === 1 ? "#" : (bAlt === -1 ? "b" : "");
+    bassStr = "/" + bStep.textContent.trim() + bAltStr;
+  }
+  if (!suf.includes("sus")) {
+    const degs = Array.from(harmEl.querySelectorAll("degree"));
+    const has4 = degs.some(d => (d.querySelector("degree-value")||{}).textContent === "4" && (d.querySelector("degree-type")||{}).textContent === "add");
+    const sub3 = degs.some(d => (d.querySelector("degree-value")||{}).textContent === "3" && (d.querySelector("degree-type")||{}).textContent === "subtract");
+    if (has4 && sub3) suf += "sus4";
+  }
+  return step + altStr + suf + bassStr;
+}
+
+function xmlNoteToDurId(noteEl) {
+  const typeEl = noteEl.querySelector("type");
+  const t = typeEl ? typeEl.textContent.trim() : "quarter";
+  const hasDot = !!noteEl.querySelector("dot");
+  const hasTrip = !!noteEl.querySelector("time-modification");
+  if (t === "whole") return "w";
+  if (t === "half") return hasDot ? "hd" : "h";
+  if (t === "quarter") return hasDot ? "qd" : "q";
+  if (t === "eighth") return hasTrip ? "et" : (hasDot ? "ed" : "e");
+  if (t === "16th" || t === "32nd") return "s";
+  return "q";
+}
+
+function xmlPitchToMidi(pitchEl, clefOctShift) {
+  const step = pitchEl.querySelector("step").textContent.trim();
+  const oct = Number(pitchEl.querySelector("octave").textContent.trim());
+  const altEl = pitchEl.querySelector("alter");
+  const alt = altEl ? Number(altEl.textContent.trim()) : 0;
+  const semis = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  // Берём прямую высоту скрипичного ключа (B4=71 .. G#5=80) без разрыва интервалов
+  return (oct + 1) * 12 + (semis[step] || 0) + alt;
+}
+
+function beatsToDurId(beats) {
+  if (beats >= 3.5) return "w";
+  if (beats >= 2.75) return "hd";
+  if (beats >= 1.75) return "h";
+  if (beats >= 1.35) return "qd";
+  if (beats >= 0.85) return "q";
+  if (beats >= 0.65) return "ed";
+  if (beats >= 0.4) return "e";
+  if (beats >= 0.3) return "et";
+  return "s";
+}
+
+function transposeActivePieceOctave(semitones) {
+  const bounds = getActivePieceBounds();
+  if (!bounds || !bounds.cells.length) return;
+  pushUndo();
+  const pg = book[selPage];
+  for (let i = bounds.start; i <= bounds.end; i++) {
+    const c = pg.cells[i];
+    if (!c || c.isHeader || !c.dots || !c.dots.length) continue;
+    const midis = c.dots.map(d => {
+      let m = dotToMidi(c, d[0], d[1]) + semitones;
+      while (m > 84) m -= 12;
+      while (m < 40) m += 12;
+      return m;
+    });
+    const { fr, coords } = assignGuitarFrets(midis);
+    c.fr = fr;
+    c.dots = c.dots.map((d, idx) => {
+      const coord = coords[idx];
+      const rf = coord.f === 0 ? 0 : (coord.f - fr + 1);
+      return [coord.s, rf, d[2]];
+    });
+  }
+  saveBook();
+  renderAll();
+}
+
+function assignGuitarFrets(notesList) {
+  const candidates = notesList.map(m => {
+    const opts = [];
+    for (let s = 1; s <= 2; s++) {
+      const f = m - OPEN_MIDI[s - 1];
+      if (f >= 0 && f <= 24) opts.push({ s, f });
+    }
+    if (!opts.length) {
+      const f3 = m - OPEN_MIDI[2];
+      if (f3 >= 0 && f3 <= 15) opts.push({ s: 3, f: f3 });
+    }
+    return opts.length ? opts : [{ s: 1, f: Math.max(0, Math.min(17, m - 64)) }];
+  });
+
+  let bestPos = 1, bestScore = 1e9, bestPick = null;
+  for (let pos = 1; pos <= 20; pos++) {
+    let score = 0;
+    const pick = [];
+    for (let i = 0; i < candidates.length; i++) {
+      let bestOpt = null, bestOptCost = 1e9;
+      for (const opt of candidates[i]) {
+        let cost = opt.s * 2;
+        if (opt.f === 0) cost += 1;
+        else if (opt.f >= pos && opt.f <= pos + 4) cost += Math.abs(opt.f - pos);
+        else cost += 100 + Math.abs(opt.f - pos) * 10;
+        if (cost < bestOptCost) { bestOptCost = cost; bestOpt = opt; }
+      }
+      score += bestOptCost;
+      pick.push(bestOpt);
+    }
+    if (score < bestScore) { bestScore = score; bestPos = pos; bestPick = pick; }
+  }
+  return { fr: bestPos, coords: bestPick };
+}
+
+function importMusicXMLFromDorico(ev) {
+  const f = ev.target.files[0];
+  ev.target.value = "";
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const doc = new DOMParser().parseFromString(reader.result, "text/xml");
+      const part = doc.querySelector("part");
+      if (!part) { alert("В файле не найдена нотная партия (<part>)."); return; }
+
+      const movTitleEl = doc.querySelector("movement-title");
+      const workTitleEl = doc.querySelector("work > work-title");
+      const fileTitle = f.name.replace(/\.(musicxml|xml)$/i, "").replace(/_/g, " ").trim();
+      const rawMov = movTitleEl ? movTitleEl.textContent.trim() : "";
+      const rawWork = workTitleEl ? workTitleEl.textContent.trim() : "";
+      const pieceTitle = (rawMov && !/^flow\s*\d*$/i.test(rawMov)) ? rawMov :
+                         ((rawWork && !/^project/i.test(rawWork)) ? rawWork : fileTitle);
+
+      let clefOctShift = 0;
+      const octChEl = part.querySelector("attributes > clef > clef-octave-change");
+      if (octChEl) clefOctShift = Number(octChEl.textContent.trim()) || 0;
+
+      const timeline = [];
+      let mainVoice = null;
+
+      Array.from(part.querySelectorAll("measure")).forEach((mEl, mIdx) => {
+        let tick = 0;
+        const beatsEl = mEl.querySelector("attributes > time > beats");
+        const beatTypeEl = mEl.querySelector("attributes > time > beat-type");
+        if (beatsEl && beatTypeEl) {
+          const tsStr = beatsEl.textContent.trim() + "/" + beatTypeEl.textContent.trim();
+          if (mIdx > 0 || tsStr !== "4/4") timeline.push({ mIdx, tick: 0, prio: 1, kind: "timesig", val: tsStr });
+        }
+
+        mEl.querySelectorAll("barline").forEach(bl => {
+          const loc = bl.getAttribute("location") || "right";
+          if (loc === "left" && bl.querySelector('repeat[direction="forward"]')) timeline.push({ mIdx, tick: 0, prio: 1, kind: "repStart" });
+          const endEl = bl.querySelector('ending[type="start"]');
+          if (endEl) timeline.push({ mIdx, tick: 0, prio: 1, kind: "volta", val: Number(endEl.getAttribute("number")) || 0 });
+        });
+
+        Array.from(mEl.children).forEach(node => {
+          const tag = node.tagName;
+          if (tag === "backup") {
+            tick = Math.max(0, tick - Number((node.querySelector("duration") || {}).textContent || 0));
+          } else if (tag === "forward") {
+            tick += Number((node.querySelector("duration") || {}).textContent || 0);
+          } else if (tag === "direction") {
+            const reh = node.querySelector("rehearsal");
+            if (reh && reh.textContent.trim()) timeline.push({ mIdx, tick, prio: 1, kind: "sec", val: reh.textContent.trim() });
+          } else if (tag === "harmony") {
+            const hName = xmlHarmToLabel(node);
+            const off = Number((node.querySelector("offset") || {}).textContent || 0);
+            if (hName) timeline.push({ mIdx, tick: Math.max(0, tick + off), prio: 2, kind: "harm", val: hName });
+          } else if (tag === "note") {
+            const dur = Number((node.querySelector("duration") || {}).textContent || 0);
+            const isChord = !!node.querySelector("chord");
+            const vEl = node.querySelector("voice");
+            const vId = vEl ? vEl.textContent.trim() : "1";
+            if (!isChord && !node.querySelector("rest") && mainVoice === null) mainVoice = vId;
+
+            if (vId === mainVoice && !isChord) {
+              if (node.querySelector("rest")) {
+                timeline.push({ mIdx, tick, prio: 3, kind: "rest" });
+              } else {
+                const pitchEl = node.querySelector("pitch");
+                if (pitchEl) {
+                  const midi = xmlPitchToMidi(pitchEl, clefOctShift);
+                  const durId = xmlNoteToDurId(node);
+                  const ties = Array.from(node.querySelectorAll("tie")).map(t => t.getAttribute("type"));
+                  timeline.push({ mIdx, tick, prio: 3, kind: "note", midi, durId, tieStop: ties.includes("stop") });
+                }
+              }
+            }
+            if (!isChord) tick += dur;
+          }
+        });
+
+        let hasRightRep = false;
+        mEl.querySelectorAll("barline").forEach(bl => {
+          const loc = bl.getAttribute("location") || "right";
+          if (loc === "right" && bl.querySelector('repeat[direction="backward"]')) hasRightRep = true;
+        });
+        timeline.push({ mIdx, tick: 999999, prio: 9, kind: "barEnd", repEnd: hasRightRep });
+      });
+
+      const notesByBar = {};
+      timeline.forEach(ev => { if (ev.kind === "note") (notesByBar[ev.mIdx] = notesByBar[ev.mIdx] || []).push(ev.tick); });
+      timeline.forEach(ev => {
+        if (ev.kind === "harm" && notesByBar[ev.mIdx]) {
+          let bestT = ev.tick, bestD = 999;
+          notesByBar[ev.mIdx].forEach(nt => {
+            const d = Math.abs(nt - ev.tick);
+            if (d <= 6 && d < bestD) { bestD = d; bestT = nt; }
+          });
+          ev.tick = bestT;
+        }
+      });
+      timeline.sort((a, b) => (a.mIdx - b.mIdx) || (a.tick - b.tick) || (a.prio - b.prio));
+
+      const blocks = [];
+      let curBlock = null, pendingHarm = null, pendingSec = "", pendingTimeSig = "", pendingRepStart = false, pendingVolta = 0, lastNoteRef = null;
+
+      const flushBlock = (barEnd, repEnd) => {
+        if (curBlock && curBlock.notes.length > 0) {
+          if (barEnd) curBlock.barline = true;
+          if (repEnd) curBlock.repEnd = true;
+          blocks.push(curBlock);
+          curBlock = null;
+        } else if (blocks.length > 0) {
+          if (barEnd) blocks[blocks.length - 1].barline = true;
+          if (repEnd) blocks[blocks.length - 1].repEnd = true;
+        }
+      };
+
+      timeline.forEach(evItem => {
+        if (evItem.kind === "timesig") pendingTimeSig = evItem.val;
+        else if (evItem.kind === "repStart") pendingRepStart = true;
+        else if (evItem.kind === "volta") pendingVolta = evItem.val;
+        else if (evItem.kind === "sec") pendingSec = evItem.val;
+        else if (evItem.kind === "harm") { flushBlock(false, false); pendingHarm = evItem.val; }
+        else if (evItem.kind === "rest") { lastNoteRef = null; }
+        else if (evItem.kind === "note") {
+          const noteBeats = getDurObj(evItem.durId).beats;
+          if (evItem.tieStop && lastNoteRef && lastNoteRef.midi === evItem.midi && pendingHarm === null && !pendingSec && !pendingRepStart && !pendingVolta) {
+            lastNoteRef.beats += noteBeats;
+            lastNoteRef.durId = beatsToDurId(lastNoteRef.beats);
+            return;
+          }
+          const maxNotes = (curBlock && curBlock.hasChord) ? 5 : 4;
+          const needNew = !curBlock || pendingHarm !== null || pendingSec || pendingRepStart || pendingVolta || curBlock.notes.length >= maxNotes;
+          if (needNew) {
+            flushBlock(false, false);
+            curBlock = {
+              hasChord: pendingHarm !== null, chordName: pendingHarm || "",
+              secMark: pendingSec, timeSig: pendingTimeSig,
+              repStart: pendingRepStart, volta: pendingVolta,
+              barline: false, repEnd: false, notes: []
+            };
+            pendingHarm = null; pendingSec = ""; pendingTimeSig = ""; pendingRepStart = false; pendingVolta = 0;
+          }
+          const noteObj = { midi: evItem.midi, durId: evItem.durId, beats: noteBeats };
+          curBlock.notes.push(noteObj);
+          lastNoteRef = noteObj;
+        } else if (evItem.kind === "barEnd") {
+          flushBlock(true, evItem.repEnd);
+        }
+      });
+
+      if (!blocks.length) { alert("В файле MusicXML не найдено нот для импорта."); return; }
+      let maxMidi = 0;
+      blocks.forEach(b => b.notes.forEach(n => { if (n.midi > maxMidi) maxMidi = n.midi; }));
+      if (maxMidi > 0 && maxMidi <= 71) {
+        blocks.forEach(b => b.notes.forEach(n => { n.midi += 12; }));
+      }
+
+      pushUndo();
+      const pg = book[selPage];
+      let writeIdx = selCell;
+
+      if (pg.cells[writeIdx] && pg.cells[writeIdx].isHeader) {
+        pg.cells[writeIdx].name = pieceTitle;
+        writeIdx++;
+      } else if (!pg.cells[writeIdx]) {
+        pg.cells[writeIdx] = { name: pieceTitle, fr: 1, dots: [], wires: [], linkNext: false, isHeader: true };
+        writeIdx++;
+      }
+
+      blocks.forEach(blk => {
+        if (writeIdx >= pg.cells.length) return;
+        const { fr, coords } = assignGuitarFrets(blk.notes.map(n => n.midi));
+        const dots = [], symDurs = {};
+        const startSym = blk.hasChord ? 1 : 2;
+        blk.notes.forEach((n, idx) => {
+          const sym = Math.min(5, startSym + idx);
+          const coord = coords[idx];
+          const rf = coord.f === 0 ? 0 : (coord.f - fr + 1);
+          dots.push([coord.s, rf, sym]);
+          symDurs[String(sym)] = n.durId;
+        });
+
+        pg.cells[writeIdx] = {
+          name: blk.chordName || "", fr: fr, frets: 5, dots: dots, wires: [], linkNext: false,
+          playMode: blk.hasChord ? "combo" : "melody", symDurs: symDurs,
+          secMark: blk.secMark || "", timeSig: blk.timeSig || "",
+          repStart: !!blk.repStart, repEnd: !!blk.repEnd, volta: blk.volta || 0, barline: !!blk.barline
+        };
+        writeIdx++;
+      });
+
+      saveBook();
+      renderAll();
+    } catch (e) {
+      alert("Ошибка разбора MusicXML: " + e.message);
+    }
+  };
+  reader.readAsText(f);
+}
+
+function exportPageMusicXML() {
+  const bounds = getActivePieceBounds();
+  const div = 12;
+  const baseBeats = (typeof timeSigBeats !== "undefined" ? timeSigBeats : 4);
+  let curSig = { beats: baseBeats, num: baseBeats, den: 4 };
+  let measures = [{ steps: [], sigChange: curSig }];
+  let curTicks = 0;
+
+  bounds.cells.forEach(c => {
+    if (!c || c.isHeader || !c.dots || !c.dots.length) return;
+    if (c.timeSig) {
+      const nextSig = parseTimeSig(c.timeSig, curSig.beats);
+      const changed = (nextSig.num !== curSig.num || nextSig.den !== curSig.den);
+      curSig = nextSig;
+      if (changed) {
+        if (measures[measures.length - 1].steps.length > 0) {
+          measures.push({ steps: [], sigChange: curSig });
+          curTicks = 0;
+        } else {
+          measures[measures.length - 1].sigChange = curSig;
+        }
+      }
+    }
+    const ticksPerBar = Math.round(curSig.beats * div);
+    const mode = c.playMode || "combo", durs = c.symDurs || {};
+    const bySym = {1:[],2:[],3:[],4:[],5:[]};
+    c.dots.forEach(d => { if (bySym[d[2]]) bySym[d[2]].push(dotToMidi(c, d[0], d[1])); });
+
+    const pushStep = (midis, durId) => {
+      const dObj = getDurObj(durId);
+      const ticks = Math.max(1, Math.round(dObj.beats * div));
+      if (curTicks > 0 && curTicks + ticks > ticksPerBar) {
+        measures.push({ steps: [], sigChange: null });
+        curTicks = 0;
+      }
+      let stepXml = "";
+      midis.sort((a,b)=>a-b).forEach((m, idx) => {
+        stepXml += `<note>${idx>0?'<chord/>':''}${midiToXmlPitch(m)}<duration>${ticks}</duration><type>${dObj.xml}</type>${dObj.dot?'<dot/>':''}${dObj.trip?'<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>':''}</note>\n`;
+      });
+      measures[measures.length - 1].steps.push(stepXml);
+      curTicks += ticks;
+    };
+
+    if (mode === "chord") pushStep(c.dots.map(d => dotToMidi(c, d[0], d[1])), durs["1"]);
+    else [1,2,3,4,5].forEach(sid => { if (bySym[sid].length) pushStep(bySym[sid], durs[String(sid)]); });
+
+    if (c.barline && measures[measures.length - 1].steps.length > 0) {
+      measures.push({ steps: [], sigChange: null });
+      curTicks = 0;
+    }
+  });
+
+  if (measures.length > 1 && measures[measures.length - 1].steps.length === 0) measures.pop();
+  let measuresXml = "";
+  measures.forEach((mObj, mIdx) => {
+    let attr = "";
+    if (mIdx === 0) {
+      const s0 = mObj.sigChange || curSig;
+      attr = `<attributes><divisions>${div}</divisions><key><fifths>0</fifths></key><time><beats>${s0.num}</beats><beat-type>${s0.den}</beat-type></time><clef><sign>G</sign><line>2</line><clef-octave-change>-1</clef-octave-change></clef></attributes>\n`;
+    } else if (mObj.sigChange) {
+      attr = `<attributes><time><beats>${mObj.sigChange.num}</beats><beat-type>${mObj.sigChange.den}</beat-type></time></attributes>\n`;
+    }
+    measuresXml += `<measure number="${mIdx + 1}">\n${attr}${mObj.steps.join("")}</measure>\n`;
+  });
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 3.1 Partwise//EN" "http://musicxml.org">
+<score-partwise version="3.1"><work><work-title>${bounds.title}</work-title></work>
+<part-list><score-part id="P1"><part-name>Guitar (Ted Greene Sheet)</part-name></score-part></part-list>
+<part id="P1">${measuresXml}</part></score-partwise>`;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([xml], {type: "application/vnd.recordare.musicxml+xml"}));
+  a.download = `${bounds.title.replace(/[^a-zA-Zа-яА-Я0-9_-]+/g,"_")}.musicxml`;
+  a.click();
+}
+
+window.addEventListener("keydown", function(e) {
+  const tag = (document.activeElement && document.activeElement.tagName) || "";
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+  if (e.shiftKey && !e.metaKey && !e.ctrlKey && e.code === "KeyB") {
+    e.preventDefault();
+    openShiftBPopover();
+    return;
+  }
+  if ((e.metaKey || e.ctrlKey) && e.code === "KeyZ") {
+    e.preventDefault();
+    undoBook();
+    return;
+  }
+  if (e.key === "Backspace" || e.key === "Delete") {
+    e.preventDefault();
+    deleteSelectedDot();
+    return;
+  }
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (playTimers.length) stopPlayback();
+    else playRange(0, 99);
+  } else if (["1","2","3","4","5"].includes(e.key)) {
+    wireMode = false; wireStart = null; curSym = Number(e.key); renderEditor();
+  } else if (e.key === "[" || e.code === "BracketLeft") {
+    e.preventDefault(); cycleL = (cycleL === selCell) ? null : selCell;
+    if (cycleL !== null && cycleR !== null && cycleR < cycleL) cycleR = cycleL;
+    renderAll();
+  } else if (e.key === "]" || e.code === "BracketRight") {
+    e.preventDefault(); cycleR = (cycleR === selCell) ? null : selCell;
+    if (cycleL !== null && cycleR !== null && cycleL > cycleR) cycleL = cycleR;
+    renderAll();
+  } else if (e.key === "ArrowRight") {
+    e.preventDefault(); selCell = Math.min(99, selCell + 1); wireStart = null; selDot = null; renderAll();
+  } else if (e.key === "ArrowLeft") {
+    e.preventDefault(); selCell = Math.max(0, selCell - 1); wireStart = null; selDot = null; renderAll();
+  }
+}, true);
+
+document.getElementById("bpm-inp").value = bookBpm;
+renderAll();
+</script></body></html>
