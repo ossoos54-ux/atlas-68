@@ -10,40 +10,209 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: -apple-system, sans-serif; background: #121316; color: #e4e6eb; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
   header { background: #1a1c20; border-bottom: 1px solid #2c3038; padding: 8px 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .logo { font-weight: 700; font-size: 14px; color: #60a5fa; margin-right: 8px; }
-  .tab { background: #252830; color: #a0a6b5; border: 1px solid #323642; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .logo { font-weight: 700; font-size: 14px; color: #60a5fa; margin-right: 6px; }
+  .tab { background: #252830; color: #a0a6b5; border: 1px solid #323642; padding: 6px 11px; border-radius: 6px; cursor: pointer; font-size: 12.5px; }
   .tab.active { background: #2563eb; color: #fff; border-color: #3b82f6; }
   main { flex: 1; position: relative; width: 100%; height: 100%; }
   iframe { width: 100%; height: 100%; border: none; display: none; background: #fff; }
   iframe.active { display: block; }
-  .panel { display: none; padding: 20px; max-width: 900px; margin: 0 auto; height: 100%; overflow-y: auto; }
+  .panel { display: none; padding: 20px; max-width: 860px; margin: 0 auto; height: 100%; overflow-y: auto; }
   .panel.active { display: block; }
   .card { background: #1c1f26; border: 1px solid #2e333d; border-radius: 10px; padding: 16px; margin-top: 12px; line-height: 1.5; font-size: 13.5px; color: #d1d5db; }
+  .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  label { display: block; font-size: 12px; color: #9ca3af; margin-bottom: 5px; }
+  select, input { width: 100%; background: #121316; color: #fff; border: 1px solid #374151; padding: 8px 10px; border-radius: 6px; font-size: 13.5px; }
+  .btn-group { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .btn { background: #2563eb; color: #fff; border: none; padding: 10px 16px; border-radius: 7px; cursor: pointer; font-size: 13.5px; font-weight: 500; }
+  .btn-play { background: #059669; }
+  .preview-box { background: #121316; border: 1px solid #2c3038; border-radius: 7px; padding: 12px; margin-top: 14px; font-family: Menlo, monospace; font-size: 12.5px; color: #93c5fd; white-space: pre-wrap; }
 </style>
 </head>
 <body>
 <header>
-  <div class="logo">🎛 Атлас (Offline PWA)</div>
+  <div class="logo">🎛 Атлас (PWA)</div>
   <button class="tab active" onclick="showTab('modes', this)">1. Карта Ладов</button>
   <button class="tab" onclick="showTab('ted', this)">2. Тетрадь Теда Грина</button>
   <button class="tab" onclick="showTab('patch', this)">3. Патчбэй</button>
-  <button class="tab" onclick="showTab('about', this)">4. О приложении</button>
+  <button class="tab" onclick="showTab('midigen', this)">4. Генератор .mid</button>
+  <button class="tab" onclick="showTab('about', this)">5. О приложении</button>
 </header>
 <main>
   <iframe id="frame-modes" class="active" src="./modules/modes.html"></iframe>
   <iframe id="frame-ted" src="./modules/ted.html"></iframe>
   <iframe id="frame-patch" src="./modules/patchbay.html"></iframe>
-  <div id="panel-about" class="panel">
-    <h2>Автономный Музыкальный Атлас (PWA)</h2>
+  <div id="panel-midigen" class="panel">
+    <h2>Браузерный генератор 4-голосных .mid для Multivoicer</h2>
     <div class="card">
-      <p><b>Как установить на смартфон или планшет (Android / iPad):</b></p>
-      <p>1. Загрузите содержимое папки <code>Atlas_PWA</code> на любой бесплатный статический хостинг (например, GitHub Pages или Cloudflare Pages).</p>
-      <p>2. Откройте полученную HTTPS-ссылку в Chrome (на Android) или Safari (на iPad).</p>
-      <p>3. Нажмите в меню браузера <b>«Установить приложение»</b> (или <b>«На экран Домой»</b>) — весь интерфейс и модули закэшируются в память устройства и будут работать без интернета.</p>
+      <div class="form-row">
+        <div><label>Тоника (Root):</label>
+          <select id="m-root" onchange="updatePreview()">
+            <option value="48">C (До)</option><option value="49">Db / C#</option>
+            <option value="50">D (Ре)</option><option value="51">Eb / D#</option>
+            <option value="52">E (Ми)</option><option value="53">F (Фа)</option>
+            <option value="54">F# / Gb</option><option value="55">G (Соль)</option>
+            <option value="56">Ab / G#</option><option value="57">A (Ля)</option>
+            <option value="58">Bb / A#</option><option value="59">B (Си)</option>
+          </select>
+        </div>
+        <div><label>Лад / Звукоряд:</label><select id="m-scale" onchange="updatePreview()"></select></div>
+        <div><label>Расположение (Voicing):</label>
+          <select id="m-voicing" onchange="updatePreview()">
+            <option value="all">Все 4 варианта (4 такта)</option>
+            <option value="char">1. Характерный аккорд лада</option>
+            <option value="quartal">2. Квартовый (Холдсуорт)</option>
+            <option value="cluster">3. Тесный кластер (Эванс)</option>
+            <option value="ted">4. Широкий (Тед Грин)</option>
+          </select>
+        </div>
+        <div><label>Темп (BPM):</label><input type="number" id="m-bpm" value="72" min="40" max="180" onchange="updatePreview()"></div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-play" onclick="playPreview()">▶ Прослушать в браузере</button>
+        <button class="btn" onclick="downloadMidi()">⬇ Скачать .mid файл</button>
+      </div>
+      <div id="midi-preview" class="preview-box"></div>
     </div>
+  </div>
+  <div id="panel-about" class="panel">
+    <h2>Автономный Музыкальный Атлас (PWA v3)</h2>
+    <div class="card"><p>Автономный сборник: Карта Ладов, Тетрадь Теда Грина 10×10, Патчбэй MiniRack и генератор .mid для Studio One 8.</p></div>
   </div>
 </main>
 <script>
+const SCALES = [
+  { name: "Ионийский (Мажор)", iv:, ch: 11 },
+  { name: "Лидийский (Lydian #4)", iv:, ch: 6 },
+  { name: "Миксолидийский (Mixolydian)", iv:, ch: 10 },
+  { name: "Дорийский (Dorian)", iv:, ch: 9 },
+  { name: "Эолийский (Натуральный минор)", iv:, ch: 8 },
+  { name: "Фригийский (Phrygian)", iv:, ch: 1 },
+  { name: "Мелодический минор", iv:, ch: 11 },
+  { name: "Лидийский увеличенный (Lydian #5)", iv:, ch: 8 },
+  { name: "Лидийский доминантовый (Lydian b7)", iv:, ch: 6 },
+  { name: "Альтерированный (Super Locrian)", iv:, ch: 4 },
+  { name: "Целотонный (Whole-Tone)", iv:, ch: 8 },
+  { name: "Уменьшённый (Half-Whole)", iv:, ch: 1 },
+  { name: "Уменьшённый (Whole-Half)", iv:, ch: 6 },
+  { name: "Увеличенный (Augmented)", iv:, ch: 8 },
+  { name: "Рага Бхайрав / Макам Хиджаз Кар", iv:, ch: 1 },
+  { name: "Рага Тоди (Miyan ki Todi)", iv:, ch: 6 },
+  { name: "Лад Мессиана №3", iv:, ch: 6 }
+];
+
+const NOTES = ["C","Db","D","Eb","E","F","F#","G","Ab","A","Bb","B"];
+const noteName = n => NOTES[n % 12] + (Math.floor(n / 12) - 1);
+
+const sel = document.getElementById('m-scale');
+SCALES.forEach((s, i) => {
+  const opt = document.createElement('option');
+  opt.value = i; opt.textContent = s.name;
+  sel.appendChild(opt);
+});
+
+function buildChords() {
+  const root = parseInt(document.getElementById('m-root').value);
+  const sc = SCALES[parseInt(document.getElementById('m-scale').value)];
+  const mode = document.getElementById('m-voicing').value;
+  const iv = sc.iv, L = iv.length;
+  const deg = (idx, oct=0) => root + iv[idx % L] + 12 * (Math.floor(idx / L) + oct);
+
+  let topChar = root + 24 + sc.ch;
+  if (topChar > 79) topChar -= 12;
+  let v1 = Array.from(new Set([root, deg(2, 1), deg(L - 1, 1), topChar])).sort((a,b)=>a-b);
+  while (v1.length < 4) v1.push(v1[v1.length - 1] + 5);
+  v1 = v1.slice(0, 4);
+
+  const step = L >= 7 ? 3 : 2;
+  let v2 = [deg(0,0), deg(step,0), deg(step*2,0), deg(step*3,0)];
+  for (let i=1; i<4; i++) while (v2[i] <= v2[i-1] + 3) v2[i] += 12;
+
+  let v3 = [deg(L-1,0), deg(0,1), deg(1,1), deg(2,1)];
+  for (let i=1; i<4; i++) while (v3[i] <= v3[i-1]) v3[i] += 12;
+
+  let v4 = [root, deg(L-1,0), deg(2,1), deg(1,2)];
+  while (v4[1] <= v4[0] + 5) v4[1] += 12;
+  while (v4[2] <= v4[1] + 2) v4[2] += 12;
+  while (v4[3] <= v4[2] + 3) v4[3] += 12;
+
+  if (mode === 'char') return [{ label: 'Характерный', beats: 4, notes: v1 }];
+  if (mode === 'quartal') return [{ label: 'Квартовый', beats: 4, notes: v2 }];
+  if (mode === 'cluster') return [{ label: 'Кластер', beats: 4, notes: v3 }];
+  if (mode === 'ted') return [{ label: 'Широкий', beats: 4, notes: v4 }];
+  return [
+    { label: 'Такт 1 (Характерный)', beats: 4, notes: v1 },
+    { label: 'Такт 2 (Квартовый)', beats: 4, notes: v2 },
+    { label: 'Такт 3 (Кластер)', beats: 4, notes: v3 },
+    { label: 'Такт 4 (Широкий)', beats: 4, notes: v4 }
+  ];
+}
+function updatePreview() {
+  const chords = buildChords();
+  document.getElementById('midi-preview').textContent = chords.map(c =>
+    `${c.label}: [ ${c.notes.map(noteName).join(' - ')} ]`
+  ).join('\n');
+}
+
+function playPreview() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const chords = buildChords();
+  const bpm = parseInt(document.getElementById('m-bpm').value) || 72;
+  const secPerBeat = 60 / bpm;
+  let now = ctx.currentTime + 0.05;
+
+  chords.forEach(c => {
+    const dur = c.beats * secPerBeat * 0.92;
+    c.notes.forEach(n => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = 440 * Math.pow(2, (n - 69) / 12);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(now); osc.stop(now + dur);
+    });
+    now += c.beats * secPerBeat;
+  });
+}
+
+function vlq(n) {
+  const res = [n & 0x7F];
+  n >>= 7;
+  while (n > 0) { res.unshift((n & 0x7F) | 0x80); n >>= 7; }
+  return res;
+}
+
+function downloadMidi() {
+  const chords = buildChords();
+  const bpm = parseInt(document.getElementById('m-bpm').value) || 72;
+  const tpq = 480;
+  const us = Math.floor(60000000 / bpm);
+  let trk = [0x00, 0xFF, 0x51, 0x03, (us>>16)&255, (us>>8)&255, us&255];
+
+  chords.forEach(c => {
+    const dur = c.beats * tpq - 5;
+    c.notes.forEach(n => trk.push(...vlq(0), 0x90, n, 95));
+    c.notes.forEach((n, i) => trk.push(...vlq(i === 0 ? dur : 0), 0x80, n, 0));
+    trk.push(...vlq(5), 0x90, 60, 0);
+  });
+  trk.push(0x00, 0xFF, 0x2F, 0x00);
+
+  const len = trk.length;
+  const bytes = new Uint8Array([
+    0x4D,0x54,0x68,0x64, 0,0,0,6, 0,0, 0,1, (tpq>>8)&255, tpq&255,
+    0x4D,0x54,0x72,0x6B, (len>>24)&255, (len>>16)&255, (len>>8)&255, len&255,
+    ...trk
+  ]);
+  const blob = new Blob([bytes], { type: 'audio/midi' });
+  const a = document.createElement('a');
+  const rootName = NOTES[parseInt(document.getElementById('m-root').value) % 12];
+  a.href = URL.createObjectURL(blob);
+  a.download = `${rootName}_mode_multivoicer.mid`;
+  a.click();
+}
+
 function showTab(name, btn) {
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   btn.classList.add('active');
@@ -51,11 +220,10 @@ function showTab(name, btn) {
   if (name === 'modes') document.getElementById('frame-modes').classList.add('active');
   if (name === 'ted') document.getElementById('frame-ted').classList.add('active');
   if (name === 'patch') document.getElementById('frame-patch').classList.add('active');
+  if (name === 'midigen') { document.getElementById('panel-midigen').classList.add('active'); updatePreview(); }
   if (name === 'about') document.getElementById('panel-about').classList.add('active');
 }
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
-}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 </script>
 </body>
 </html>
